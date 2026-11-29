@@ -287,6 +287,137 @@ function draw_text_xy(x: number, y: number, s: string, sx: number, sy: number, c
   return cx;
 }
 
+// ---- smooth vector font ("tulisan biasa"): letters as thick paths + arcs ----
+// A plain rounded sans, drawn by hand: em 12 wide, cap height 12 (y 0..12),
+// x-height 8 (y 4..12), descender to 15. Stroke weight 2 units. Every glyph
+// is a list of paths; arcs are expanded to points at definition time.
+function arcpts(cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, n: number): number[][] {
+  const pts: number[][] = [];
+  for (let i = 0; i <= n; i++) {
+    const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
+    pts.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]);
+  }
+  return pts;
+}
+
+type SGlyph = { a: number; p: number[][][] };
+const SMOOTH: Record<string, SGlyph> = {
+  A: { a: 12, p: [[[1, 12], [6, 0], [11, 12]], [[3.8, 8], [8.2, 8]]] },
+  B: { a: 11, p: [[[1, 0], [1, 12]], arcpts(1, 3, 8, 3, -90, 90, 8), arcpts(1, 9, 8.5, 3, -90, 90, 8)] },
+  C: { a: 11, p: [arcpts(6, 6, 5, 6, 50, 310, 14)] },
+  D: { a: 11, p: [[[1, 0], [1, 12]], arcpts(1, 6, 8, 6, -90, 90, 10)] },
+  E: { a: 10, p: [[[1, 0], [1, 12]], [[1, 0], [9, 0]], [[1, 6], [7, 6]], [[1, 12], [9, 12]]] },
+  F: { a: 10, p: [[[1, 0], [1, 12]], [[1, 0], [9, 0]], [[1, 6], [7, 6]]] },
+  G: { a: 11, p: [arcpts(6, 6, 5, 6, 50, 310, 14), [[7, 6], [10, 6], [10, 10]]] },
+  H: { a: 11, p: [[[1, 0], [1, 12]], [[10, 0], [10, 12]], [[1, 6], [10, 6]]] },
+  I: { a: 6, p: [[[3, 0], [3, 12]], [[1, 0], [5, 0]], [[1, 12], [5, 12]]] },
+  J: { a: 10, p: [[[8, 0], [8, 9]], arcpts(5, 9, 3, 3, 0, 180, 8)] },
+  K: { a: 11, p: [[[1, 0], [1, 12]], [[10, 0], [1.5, 6.5]], [[3, 6], [10, 12]]] },
+  L: { a: 10, p: [[[1, 0], [1, 12]], [[1, 12], [10, 12]]] },
+  M: { a: 12, p: [[[1, 12], [1, 0], [6, 7], [11, 0], [11, 12]]] },
+  N: { a: 11, p: [[[1, 12], [1, 0], [10, 12], [10, 0]]] },
+  O: { a: 12, p: [arcpts(6, 6, 5, 6, 0, 360, 16)] },
+  P: { a: 10, p: [[[1, 0], [1, 12]], arcpts(1, 3.5, 8, 3.5, -90, 90, 8)] },
+  Q: { a: 12, p: [arcpts(6, 6, 5, 6, 0, 360, 16), [[7, 7], [11, 12]]] },
+  R: { a: 11, p: [[[1, 0], [1, 12]], arcpts(1, 3.5, 8, 3.5, -90, 90, 8), [[3, 7], [10, 12]]] },
+  S: { a: 11, p: [[[9, 1], [6, 0], [3, 1], [2, 3], [3, 5], [6, 6], [9, 7], [10, 9], [9, 11], [6, 12], [3, 11]]] },
+  T: { a: 11, p: [[[1, 0], [10, 0]], [[5.5, 0], [5.5, 12]]] },
+  U: { a: 11, p: [[[1, 0], [1, 8]], arcpts(5.5, 8, 4.5, 4, 180, 360, 8), [[10, 8], [10, 0]]] },
+  V: { a: 11, p: [[[1, 0], [5.5, 12], [10, 0]]] },
+  W: { a: 12, p: [[[1, 0], [3, 12], [6, 6], [9, 12], [11, 0]]] },
+  X: { a: 11, p: [[[1, 0], [10, 12]], [[10, 0], [1, 12]]] },
+  Y: { a: 11, p: [[[1, 0], [5.5, 6], [10, 0]], [[5.5, 6], [5.5, 12]]] },
+  Z: { a: 10, p: [[[1, 0], [9, 0], [1, 12], [9, 12]]] },
+  a: { a: 11, p: [arcpts(6, 8, 4, 4, 0, 360, 12), [[10, 4], [10, 12]]] },
+  b: { a: 11, p: [[[1, 0], [1, 12]], arcpts(1, 8, 8, 4, -90, 90, 8)] },
+  c: { a: 10, p: [arcpts(6, 8, 4.5, 4, 50, 310, 12)] },
+  d: { a: 11, p: [arcpts(6, 8, 4, 4, 0, 360, 12), [[10, 0], [10, 12]]] },
+  e: { a: 10, p: [arcpts(6, 8, 4.5, 4, 50, 310, 12), [[1.5, 8], [9.5, 8]]] },
+  f: { a: 7, p: [[[6, 2], [4, 0], [4, 12]], [[2, 4], [6, 4]]] },
+  g: { a: 11, p: [arcpts(6, 8, 4, 4, 0, 360, 12), [[10, 4], [10, 13], [7, 15]]] },
+  h: { a: 11, p: [[[1, 0], [1, 12]], arcpts(5, 8, 4, 4, 180, 360, 8), [[9, 8], [9, 12]]] },
+  i: { a: 6, p: [[[3, 4], [3, 12]], [[3, 1]]] },
+  j: { a: 6, p: [[[4, 4], [4, 13], [2, 15]], [[4, 1]]] },
+  k: { a: 11, p: [[[1, 0], [1, 12]], [[10, 4], [1, 8]], [[2.5, 7.5], [10, 12]]] },
+  l: { a: 6, p: [[[3, 0], [3, 12]]] },
+  m: { a: 14, p: [[[1, 4], [1, 12]], arcpts(4, 8, 3, 4, 180, 360, 6), [[7, 8], [7, 12]], arcpts(10, 8, 3, 4, 180, 360, 6), [[13, 8], [13, 12]]] },
+  n: { a: 11, p: [[[1, 4], [1, 12]], arcpts(5, 8, 4, 4, 180, 360, 8), [[9, 8], [9, 12]]] },
+  o: { a: 11, p: [arcpts(6, 8, 4.5, 4, 0, 360, 12)] },
+  p: { a: 11, p: [[[1, 4], [1, 15]], arcpts(1, 8, 8, 4, -90, 90, 8)] },
+  q: { a: 11, p: [arcpts(6, 8, 4, 4, 0, 360, 12), [[10, 4], [10, 15]]] },
+  r: { a: 7, p: [[[1, 4], [1, 12]], [[1, 4], [4, 4], [6, 6]]] },
+  s: { a: 10, p: [[[8.5, 5], [6, 4], [3.5, 5], [2.5, 6.5], [3.5, 8], [6, 8.5], [8.5, 9.5], [9.5, 10.5], [8.5, 11.5], [6, 12], [3.5, 11.5]]] },
+  t: { a: 7, p: [[[4, 0], [4, 12]], [[2, 5], [6, 5]], [[4, 12], [6, 11]]] },
+  u: { a: 11, p: [[[1, 4], [1, 8]], arcpts(5.5, 8, 4.5, 4, 180, 360, 8), [[10, 8], [10, 4]]] },
+  v: { a: 11, p: [[[1, 4], [5.5, 12], [10, 4]]] },
+  w: { a: 14, p: [[[1, 4], [3.5, 12], [7, 7], [10.5, 12], [13, 4]]] },
+  x: { a: 11, p: [[[1, 4], [10, 12]], [[10, 4], [1, 12]]] },
+  y: { a: 11, p: [[[1, 4], [5.5, 10], [10, 4]], [[5.5, 10], [5.5, 14], [3, 15]]] },
+  z: { a: 10, p: [[[1, 4], [9, 4], [1, 12], [9, 12]]] },
+  "0": { a: 12, p: [arcpts(6, 6, 5, 6, 0, 360, 16)] },
+  "1": { a: 11, p: [[[5.5, 0], [5.5, 12]], [[3, 2], [5.5, 0]], [[3, 12], [8, 12]]] },
+  "2": { a: 11, p: [arcpts(6, 3, 4, 3, 180, 360, 8), [[10, 3], [2, 12]], [[2, 12], [10, 12]]] },
+  "3": { a: 11, p: [arcpts(2, 3, 8, 3, -90, 90, 8), arcpts(2, 9, 8, 3, -90, 90, 8)] },
+  "4": { a: 11, p: [[[8, 0], [8, 12]], [[1, 8], [10, 8]], [[8, 0], [1, 8]]] },
+  "5": { a: 11, p: [[[9, 0], [2, 0], [2, 5]], arcpts(2, 8.5, 7, 3.5, -90, 90, 8)] },
+  "6": { a: 11, p: [[[9, 0], [5, 0], [2, 3], [1.5, 8]], arcpts(6, 8, 4.5, 4, 0, 360, 12)] },
+  "7": { a: 11, p: [[[1, 0], [10, 0]], [[10, 0], [4, 12]]] },
+  "8": { a: 11, p: [arcpts(6, 3.5, 4, 3.5, 0, 360, 12), arcpts(6, 8.5, 4.5, 3.5, 0, 360, 12)] },
+  "9": { a: 11, p: [arcpts(6, 5, 4.5, 4, 0, 360, 12), [[10, 5], [10, 12]]] },
+  ",": { a: 6, p: [[[3, 9], [3, 12], [1.5, 14]]] },
+  ".": { a: 6, p: [[[3, 11]]] },
+  ":": { a: 6, p: [[[3, 4]], [[3, 9]]] },
+  ";": { a: 6, p: [[[3, 4]], [[3, 9], [3, 12], [1.5, 14]]] },
+  "-": { a: 8, p: [[[1, 6], [8, 6]]] },
+  "/": { a: 8, p: [[[7, 0], [1, 12]]] },
+  "(": { a: 6, p: [arcpts(8, 6, 3, 6, 90, 270, 8)] },
+  ")": { a: 6, p: [arcpts(0, 6, 3, 6, -90, 90, 8)] },
+  " ": { a: 6, p: [] },
+};
+
+function smooth_w(s: string, sx: number): number {
+  let w = 0;
+  for (const ch of s) w += (SMOOTH[ch]?.a ?? 6) * sx;
+  return w - sx;
+}
+
+function draw_smooth(x: number, y: number, s: string, sx: number, sy: number, c: RGB, bold = false): number {
+  const w = Math.max(1, Math.round(1.6 * sx)) + (bold ? 1 : 0);
+  let cx = x;
+  for (const ch of s) {
+    const g = SMOOTH[ch];
+    if (g) {
+      for (const path of g.p) {
+        const pts = path.map(([px_, py_]) => [Math.round(cx + px_ * sx), Math.round(y + py_ * sy)] as [number, number]);
+        stroke_path(pts, w, c);
+      }
+    }
+    cx += (g?.a ?? 6) * sx;
+  }
+  return cx;
+}
+
+// Round-brush stroke: stamp discs along the path so curves and diagonals come
+// out smooth instead of stepped squares (the old thick_line look).
+function stroke_path(pts: [number, number][], w: number, c: RGB): void {
+  const r = Math.ceil(w / 2);
+  const step = Math.max(1, w / 3);
+  const stamp = (x: number, y: number) => circle(Math.round(x), Math.round(y), r, c);
+  if (pts.length === 1) {
+    stamp(pts[0][0], pts[0][1]);
+    return;
+  }
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [x0, y0] = pts[i];
+    const [x1, y1] = pts[i + 1];
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.hypot(dx, dy);
+    const n = Math.max(1, Math.ceil(len / step));
+    for (let k = 0; k <= n; k++) stamp(x0 + (dx * k) / n, y0 + (dy * k) / n);
+  }
+}
+
 // ---- stroke font: thin single-stroke caps, smoother than the 5x7 blocks ----
 // Glyphs on a 5x7 grid (x 0..4, y 0..6); each glyph is a list of strokes.
 const STROKE: Record<string, number[][][]> = {
@@ -424,16 +555,16 @@ function draw_stroke_text(x: number, y: number, s: string, scale: number, c: RGB
 // is wide (advance 6 units per 7-unit cap height), so a big one-line date
 // only fits with a narrow x scale and a tall y scale.
 function mixed_w(s: string, sx: number): number {
-  return s.length * 6 * sx - sx;
+  return smooth_w(s, sx);
 }
 
 function draw_mixed(x: number, y: number, s: string, sx: number, sy: number, c: RGB, bold = false): number {
-  // v3: "tulisan biasa" — the bitmap face, not the hand-drawn stroke face.
-  return draw_text_xy(x, y, s, sx, sy, c, bold);
+  // v4: "tulisan biasa" — the smooth vector face, not the blocky bitmap face.
+  return draw_smooth(x, y, s, sx, sy, c, bold);
 }
 
 function mixed_para(x: number, y: number, s: string, sx: number, sy: number, max_w: number, c: RGB, lh?: number, bold = false): number {
-  const lineH = lh ?? 9 * sy + 2;
+  const lineH = lh ?? 15 * sy + 2;
   const words = s.split(" ");
   const lines: string[] = [];
   let cur = "";
@@ -1002,9 +1133,9 @@ function lead(x: number, y: number, w: number, h: number): void {
   draw_text(tx, y + 8, "1 / LEAD - KUNAR, SOUTH ASIA", 1, RED, true);
   tag(x + w - 78, y + 6, "REPORTED", NAVY);
   let yy = y + 20;
-  yy = mixed_para(tx, yy, "School blast kills 10 pupils", 4, 5, tw, INK, 40, true);
+  yy = mixed_para(tx, yy, "School blast kills 10 pupils", 2, 3, tw, INK, 40, true);
   yy += 10;
-  yy = mixed_para(tx, yy, "Blast by a school in Kunar; 110 hurt, mostly children. Reports differ on the toll - 7 to 10 killed.", 2, 2, tw, GREY, 18);
+  yy = mixed_para(tx, yy, "Blast by a school in Kunar; 110 hurt, mostly children.", 2, 2, tw, GREY, 32);
   yy += 10;
   draw_text(tx, yy, "WHY IT MATTERS", 1, RED, true);
   yy += 9;
@@ -1012,23 +1143,23 @@ function lead(x: number, y: number, w: number, h: number): void {
 }
 
 function secondary(x: number, y: number, w: number, scene: (x: number, y: number, w: number, h: number) => void, num: number, place: string, field: string, headline: string, body: string, tag_s: string, tag_c: RGB): void {
-  border(x, y, w, 160, LGREY, 2);
+  border(x, y, w, 172, LGREY, 2);
   scene(x + 2, y + 2, w - 4, 84);
   rect(x, y + 86, w, 16, NAVY);
   draw_text(x + 8, y + 91, `${num} / ${place} / ${field}`, 1, WHITE, true);
   tag(x + w - 78, y + 89, tag_s, tag_c);
   let yy = y + 108;
-  yy = mixed_para(x + 8, yy, headline, 2, 3, w - 16, INK, 26, true);
+  yy = mixed_para(x + 8, yy, headline, 1, 2, w - 16, INK, 26, true);
   yy += 5;
-  yy = mixed_para(x + 8, yy, body, 1, 1, w - 16, GREY, 9);
+  yy = mixed_para(x + 8, yy, body, 1, 1, w - 16, GREY, 17);
 }
 
 function numcell(x: number, y: number, v: string, label: string, story: string, accent: RGB): void {
   border(x, y, 330, 96, LGREY, 2);
   rect(x, y, 6, 96, accent);
-  draw_text(x + 16, y + 10, v, 6, accent, true);
-  draw_text(x + 16, y + 56, label, 1, INK, true);
-  mixed_para(x + 16, y + 70, story, 1, 1, 300, GREY, 9);
+  draw_mixed(x + 16, y + 8, v, 3, 4, accent, true);
+  draw_text(x + 16, y + 60, label, 1, INK, true);
+  mixed_para(x + 16, y + 74, story, 1, 1, 300, GREY, 17);
 }
 
 function build(): void {
@@ -1038,10 +1169,10 @@ function build(): void {
   const counts = "40 STORIES / 10 REGIONS / 17 FIELDS";
   draw_text(W - 14 - text_w(counts, 1), 10, counts, 1, INK, true);
   hline(4, 24, W - 8, INK, 2);
-  // masthead: the paper's name, big and plain (bitmap face, not hand-drawn)
+  // masthead: the paper's name, big and smooth (vector face, not blocky bitmap)
   const mast = "THE WORLD TODAY";
-  draw_text_xy(Math.floor((W - text_w_xy(mast, 8)) / 2), 30, mast, 8, 11, INK, true);
-  // subhead: the three leads, red
+  draw_mixed(Math.floor((W - mixed_w(mast, 5)) / 2), 30, mast, 5, 6, INK, true);
+  // subhead: the three leads, red (bitmap face: clean at this small size)
   const sub = "Kunar school blast kills 10, Russia claims 1,246 drones down, Taiwan votes.";
   draw_text_xy(Math.floor((W - text_w_xy(sub, 2)) / 2), 112, sub, 2, 2, RED, true);
   // lead story
@@ -1050,23 +1181,23 @@ function build(): void {
   secondary(12, 344, 496, scene_drones, 2, "KYIV-MOSCOW", "E EUROPE", "Russia: 1,246 drones down", "Record haul claimed; Kyiv offers Black Sea truce. Moscow says all 1,246 downed overnight.", "CLAIM", DRED);
   secondary(516, 344, 496, scene_taiwan, 3, "TAIPEI", "E ASIA", "Taiwan votes, China sends jets", "Elections in 22 cities; nuclear referendum too. China sends 33 warplanes, 8 warships.", "REPORTED", NAVY);
   // six numbers
-  draw_text(12, 512, "THE DAY IN SIX NUMBERS", 2, INK, true);
-  hline(12, 530, 1000, INK, 2);
+  draw_text(12, 524, "THE DAY IN SIX NUMBERS", 2, INK, true);
+  hline(12, 542, 1000, INK, 2);
   const nums: [string, string, string, RGB][] = [
-    ["10", "PUPILS KILLED IN KUNAR", "Mining depot blast; toll rose to 10.", RED],
-    ["1,246", "DRONES RUSSIA SAYS DOWNED", "Record haul claimed; Kyiv offers truce.", NAVY],
-    ["33", "WARPLANES NEAR TAIWAN", "Elections in 22 cities; referendum too.", NAVY2],
-    ["556BN", "EUROS IN GERMAN BUDGET", "Record budget passes in Berlin.", TEAL],
-    ["123", "DEATHS IN KENYA CULT CASE", "Cult leader guilty over Shakahola fasts.", DRED],
-    ["5.0", "CALIFORNIA QUAKE MAGNITUDE", "Glass breaks at LAX; jet aborts landing.", GREEN],
+    ["10", "PUPILS KILLED IN KUNAR", "Mining depot blast kills 10.", RED],
+    ["1,246", "DRONES RUSSIA SAYS DOWNED", "Moscow claims record haul.", NAVY],
+    ["33", "WARPLANES NEAR TAIWAN", "Elections in 22 cities.", NAVY2],
+    ["556BN", "EUROS IN GERMAN BUDGET", "Record budget passes.", TEAL],
+    ["123", "DEATHS IN KENYA CULT CASE", "Cult leader guilty.", DRED],
+    ["5.0", "CALIFORNIA QUAKE MAGNITUDE", "Glass breaks at LAX.", GREEN],
   ];
   for (let i = 0; i < nums.length; i++) {
     const [v, lab, st, ac] = nums[i];
-    numcell(12 + (i % 3) * 338, 536 + Math.floor(i / 3) * 104, v, lab, st, ac);
+    numcell(12 + (i % 3) * 338, 548 + Math.floor(i / 3) * 104, v, lab, st, ac);
   }
   // the rest of the day: 34 more stories, flat numbered list
-  draw_text(12, 744, "THE REST OF THE DAY - 34 MORE STORIES", 2, INK, true);
-  hline(12, 762, 1000, INK, 2);
+  draw_text(12, 756, "THE REST OF THE DAY - 34 MORE STORIES", 2, INK, true);
+  hline(12, 774, 1000, INK, 2);
   const rest: [number, string, string][] = [
     [4, "GULF OF OMAN", "US DISABLES SHIP IN GULF"],
     [5, "RIYADH", "MISSILE AT RIYADH STOPPED"],
@@ -1107,17 +1238,17 @@ function build(): void {
     const [n, place, head] = rest[i];
     const col = Math.floor(i / 12);
     const row = i % 12;
-    draw_text(12 + col * 338, 768 + row * 14, `${n} ${place} - ${head}`, 1, INK, true);
+    draw_text(12 + col * 338, 780 + row * 14, `${n} ${place} - ${head}`, 1, INK, true);
   }
   // DATE CHECK
-  const dy = 942;
-  border(12, dy, 1000, 54, RED, 3);
+  const dy = 954;
+  border(12, dy, 1000, 50, RED, 3);
   draw_text(20, dy + 6, "DATE CHECK", 2, RED, true);
   draw_text(20, dy + 24, "EVERY STORY HERE IS DATED SATURDAY 28 NOVEMBER 2026.", 1, INK, true);
   draw_text(20, dy + 33, "LEFT OUT: KUWAIT STRIKE (27 NOV) / BLACK FRIDAY (27 NOV) / HAMAS REPLY (27 NOV).", 1, INK, true);
   draw_text(20, dy + 42, "HOW SURE: REPORTED = ONE OUTLET / CLAIM = ONE SIDE / FORECAST = SCHEDULED TODAY", 1, RED, true);
   // footer
-  center_text(1002, "SOURCES: REUTERS / AP / AFP / XINHUA / BBC - 28 NOV 2026 / SCENES ARE DRAWN ILLUSTRATIONS, NOT PHOTOGRAPHS.", 1, GREY);
+  center_text(1008, "SOURCES: REUTERS / AP / AFP / XINHUA / BBC - 28 NOV 2026 / SCENES ARE DRAWN ILLUSTRATIONS, NOT PHOTOGRAPHS.", 1, GREY);
 }
 
 function main(): void {

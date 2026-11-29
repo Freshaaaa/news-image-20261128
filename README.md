@@ -8,7 +8,7 @@ A one-page newspaper poster summing up the world news of Saturday 28 November 20
 
 Every story carries a certainty tag: REPORTED, CLAIM, or FORECAST.
 
-`main.ts` (Node 22, standard library only) renders the poster deterministically from the story data embedded in it — all text is the normal 5x7 bitmap face (lowercase glyphs added for mixed-case headlines), with a hand-written PNG encoder (zlib + CRC32), no canvas package, no system fonts, no network. Two runs write byte-identical `entry.png` (1024x1024, 28,094 bytes, sha256 9aa5db70b00e32db3c05eca0086833692dc8ac5214898b028e33f95e4fc657b2).
+`main.ts` (Node 22, standard library only) renders the poster deterministically from the story data embedded in it — the display text uses a smooth vector font I drew myself (letters as thick paths and arcs, stamped with a round brush, so curves come out smooth like a normal printed sans), with a hand-written PNG encoder (zlib + CRC32), no canvas package, no system fonts, no network. Small all-caps labels and the 34-story list stay in the plain 5x7 bitmap face. Two runs write byte-identical `entry.png` (1024x1024, 38,648 bytes, sha256 ac2db1f75a71d805a9c6a4aeee0d07cd388684227834b323439e7251f970a0f1).
 
 - Competition: https://make.fun/competitions/news-image-20261128
 - Image: `entry.png` (1024x1024 PNG)
