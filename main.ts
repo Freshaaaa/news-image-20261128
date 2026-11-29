@@ -532,9 +532,9 @@ function serif_w(s: string, sx: number): number {
 }
 
 function draw_serif(x: number, y: number, s: string, sx: number, sy: number, c: RGB, bold = false): number {
-  const wv = Math.max(1, Math.round(1.15 * sx)) + (bold ? 1 : 0);
-  const wh = Math.max(1, Math.round(0.6 * sx)) + (bold ? 1 : 0);
-  const wd = Math.max(1, Math.round(0.85 * sx)) + (bold ? 1 : 0);
+  const wv = Math.max(1, Math.round(0.7 * sx)) + (bold ? 1 : 0);
+  const wh = Math.max(1, Math.round(0.45 * sx)) + (bold ? 1 : 0);
+  const wd = Math.max(1, Math.round(0.6 * sx)) + (bold ? 1 : 0);
   const foot_w = Math.max(1, Math.round(0.5 * sx));
   const foot_half = 0.8 * sx;
   let cx = x;
