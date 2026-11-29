@@ -178,6 +178,33 @@ const FONT: Record<string, string[]> = {
   X: ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
   Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
   Z: ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
+  // lowercase: x-height rows 2-5, ascenders rows 0-1, descenders row 6
+  a: ["00000", "01110", "00001", "01111", "10001", "01111", "00000"],
+  b: ["10000", "10000", "11110", "10001", "10001", "10001", "11110"],
+  c: ["00000", "01110", "10001", "10000", "10000", "10001", "01110"],
+  d: ["00001", "00001", "01111", "10001", "10001", "10001", "01111"],
+  e: ["00000", "01110", "10001", "11111", "10000", "10001", "01110"],
+  f: ["00110", "01001", "01000", "11110", "01000", "01000", "01000"],
+  g: ["00000", "01111", "10001", "10001", "01111", "00001", "01110"],
+  h: ["10000", "10000", "11110", "10001", "10001", "10001", "10001"],
+  i: ["00100", "00000", "01100", "00100", "00100", "00100", "01110"],
+  j: ["00010", "00000", "00110", "00010", "00010", "00010", "10010"],
+  k: ["10000", "10000", "10010", "10100", "11000", "10100", "10010"],
+  l: ["01100", "00100", "00100", "00100", "00100", "00100", "01110"],
+  m: ["00000", "00000", "11010", "10101", "10101", "10101", "10101"],
+  n: ["00000", "00000", "11110", "10001", "10001", "10001", "10001"],
+  o: ["00000", "01110", "10001", "10001", "10001", "10001", "01110"],
+  p: ["00000", "00000", "11110", "10001", "10001", "11110", "10000"],
+  q: ["00000", "00000", "01111", "10001", "10001", "01111", "00001"],
+  r: ["00000", "00000", "10110", "11001", "10000", "10000", "10000"],
+  s: ["00000", "01111", "10000", "01110", "00001", "10001", "01110"],
+  t: ["01000", "01000", "11110", "01000", "01000", "01000", "00110"],
+  u: ["00000", "00000", "10001", "10001", "10001", "10001", "01111"],
+  v: ["00000", "00000", "10001", "10001", "10001", "01010", "00100"],
+  w: ["00000", "00000", "10001", "10101", "10101", "10101", "01010"],
+  x: ["00000", "00000", "10001", "01010", "00100", "01010", "10001"],
+  y: ["00000", "00000", "10001", "10001", "01111", "00001", "01110"],
+  z: ["00000", "00000", "11111", "00010", "00100", "01000", "11111"],
   "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
   "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
   "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
@@ -219,7 +246,6 @@ function text_w(s: string, scale: number): number {
 }
 
 function draw_text(x: number, y: number, s: string, scale: number, c: RGB, bold = false): number {
-  s = s.toUpperCase();
   let cx = x;
   for (const ch of s) {
     const g = FONT[ch] ?? FONT[" "];
@@ -233,6 +259,30 @@ function draw_text(x: number, y: number, s: string, scale: number, c: RGB, bold 
       }
     }
     cx += 6 * scale;
+  }
+  return cx;
+}
+
+// ---- xy-scaled bitmap text: the "normal" face. Same 6-unit advance as the
+// stroke font, so all wrapping math is unchanged; only the glyphs differ. ----
+function text_w_xy(s: string, sx: number): number {
+  return s.length * 6 * sx - sx;
+}
+
+function draw_text_xy(x: number, y: number, s: string, sx: number, sy: number, c: RGB, bold = false): number {
+  let cx = x;
+  for (const ch of s) {
+    const g = FONT[ch] ?? FONT[" "];
+    for (let r = 0; r < 7; r++) {
+      const row = g[r];
+      for (let col = 0; col < 5; col++) {
+        if (row[col] === "1") {
+          rect(Math.round(cx + col * sx), Math.round(y + r * sy), Math.max(1, Math.round(sx)), Math.max(1, Math.round(sy)), c);
+          if (bold) rect(Math.round(cx + col * sx) + 1, Math.round(y + r * sy), Math.max(1, Math.round(sx)), Math.max(1, Math.round(sy)), c);
+        }
+      }
+    }
+    cx += 6 * sx;
   }
   return cx;
 }
@@ -378,30 +428,8 @@ function mixed_w(s: string, sx: number): number {
 }
 
 function draw_mixed(x: number, y: number, s: string, sx: number, sy: number, c: RGB, bold = false): number {
-  let w: number;
-  if (sy === 1) w = bold ? 2 : 1;
-  else w = (sy <= 3 ? 2 : 3) + (bold ? 1 : 0);
-  let cx = x;
-  for (const ch of s) {
-    const strokes = STROKE[ch] ?? [];
-    for (const stroke of strokes) {
-      const pts = stroke.map(([px_, py_]) => [Math.round(cx + px_ * sx), Math.round(y + py_ * sy)] as [number, number]);
-      for (let i = 0; i + 1 < pts.length; i++) {
-        const seg_w = pts[i][0] === pts[i + 1][0] ? w + 1 : w;
-        thick_line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], c, seg_w);
-        if (pts[i][0] === pts[i + 1][0] && sy >= 2) {
-          const foot = Math.floor(sy / 2) + 1;
-          const ft = sy <= 3 ? 1 : 2;
-          for (const fy of [pts[i][1], pts[i + 1][1]]) {
-            thick_line(pts[i][0] - foot, fy, pts[i][0] + foot, fy, c, ft);
-          }
-        }
-      }
-      if (pts.length === 1) rect(pts[0][0], pts[0][1], w, w, c);
-    }
-    cx += 6 * sx;
-  }
-  return cx;
+  // v3: "tulisan biasa" — the bitmap face, not the hand-drawn stroke face.
+  return draw_text_xy(x, y, s, sx, sy, c, bold);
 }
 
 function mixed_para(x: number, y: number, s: string, sx: number, sy: number, max_w: number, c: RGB, lh?: number, bold = false): number {
@@ -447,11 +475,29 @@ function stroke_para(x: number, y: number, s: string, scale: number, max_w: numb
 }
 
 function para(x: number, y: number, s: string, scale: number, max_w: number, c: RGB, lh?: number, bold = false): number {
-  return stroke_para(x, y, s, scale, max_w, c, lh, bold);
+  // v3: bitmap face (same wrapping as the stroke version it replaces).
+  const lineH = lh ?? 9 * scale;
+  const words = s.split(" ");
+  const lines: string[] = [];
+  let cur = "";
+  for (const wd of words) {
+    const t = (cur + " " + wd).trim();
+    if (text_w(t, scale) <= max_w) cur = t;
+    else {
+      if (cur) lines.push(cur);
+      cur = wd;
+    }
+  }
+  if (cur) lines.push(cur);
+  for (const ln of lines) {
+    draw_text(x, y, ln, scale, c, bold);
+    y += lineH;
+  }
+  return y;
 }
 
 function center_text(y: number, s: string, scale: number, c: RGB, bold = false): void {
-  draw_stroke_text(Math.floor((W - stroke_w(s, scale)) / 2), y, s, scale, c, bold);
+  draw_text(Math.floor((W - text_w(s, scale)) / 2), y, s, scale, c, bold);
 }
 
 // ---- PNG encoder (zlib + CRC32) ----
@@ -942,131 +988,93 @@ function card(x: number, y: number, w: number, scene: (x: number, y: number, w: 
   tag(x + w - 62, y + CARD_H - 14, tag_s, tag_c);
 }
 
-// ---- page ----
+// ---- page (v3): "THE WORLD TODAY" — my own template, numbers-first ----
+// Masthead is the paper's name, not the date; one lead story, two secondaries,
+// six giant numbers, then the rest of the day as a flat numbered list. No map,
+// no hero grid, no region tabs, no UTC strip — the winner's structure,
+// deliberately not copied. All text is the normal 5x7 bitmap face.
+
+function lead(x: number, y: number, w: number, h: number): void {
+  border(x, y, w, h, LGREY, 2);
+  scene_kunar(x + 2, y + 2, 340, h - 4);
+  const tx = x + 356;
+  const tw = w - 356 - 14;
+  draw_text(tx, y + 8, "1 / LEAD - KUNAR, SOUTH ASIA", 1, RED, true);
+  tag(x + w - 78, y + 6, "REPORTED", NAVY);
+  let yy = y + 20;
+  yy = mixed_para(tx, yy, "School blast kills 10 pupils", 4, 5, tw, INK, 40, true);
+  yy += 10;
+  yy = mixed_para(tx, yy, "Blast by a school in Kunar; 110 hurt, mostly children. Reports differ on the toll - 7 to 10 killed.", 2, 2, tw, GREY, 18);
+  yy += 10;
+  draw_text(tx, yy, "WHY IT MATTERS", 1, RED, true);
+  yy += 9;
+  yy = mixed_para(tx, yy, "Mining explosives stored beside a school.", 1, 1, tw, INK, 9, true);
+}
+
+function secondary(x: number, y: number, w: number, scene: (x: number, y: number, w: number, h: number) => void, num: number, place: string, field: string, headline: string, body: string, tag_s: string, tag_c: RGB): void {
+  border(x, y, w, 160, LGREY, 2);
+  scene(x + 2, y + 2, w - 4, 84);
+  rect(x, y + 86, w, 16, NAVY);
+  draw_text(x + 8, y + 91, `${num} / ${place} / ${field}`, 1, WHITE, true);
+  tag(x + w - 78, y + 89, tag_s, tag_c);
+  let yy = y + 108;
+  yy = mixed_para(x + 8, yy, headline, 2, 3, w - 16, INK, 26, true);
+  yy += 5;
+  yy = mixed_para(x + 8, yy, body, 1, 1, w - 16, GREY, 9);
+}
+
+function numcell(x: number, y: number, v: string, label: string, story: string, accent: RGB): void {
+  border(x, y, 330, 96, LGREY, 2);
+  rect(x, y, 6, 96, accent);
+  draw_text(x + 16, y + 10, v, 6, accent, true);
+  draw_text(x + 16, y + 56, label, 1, INK, true);
+  mixed_para(x + 16, y + 70, story, 1, 1, 300, GREY, 9);
+}
+
 function build(): void {
   border(0, 0, W, H, RED, 3);
-  // top strip: the paper's line + the counts (winner: "THE WORLD ON ONE PAGE")
-  draw_text(14, 10, "THE WORLD ON ONE PAGE", 1, NAVY, true);
+  // top bar: the date + the counts
+  draw_text(14, 10, "SATURDAY 28 NOVEMBER 2026", 1, INK, true);
   const counts = "40 STORIES / 10 REGIONS / 17 FIELDS";
   draw_text(W - 14 - text_w(counts, 1), 10, counts, 1, INK, true);
   hline(4, 24, W - 8, INK, 2);
-  // masthead: the DATE itself, tall condensed mixed-case serif (winner's signature)
-  const mast = "Saturday 28 November 2026";
-  draw_mixed(Math.floor((W - mixed_w(mast, 6)) / 2), 30, mast, 6, 13, INK, true);
-  // subhead: the three leads, red, mixed case
-  mixed_para(18, 142, "Kunar school blast kills 10, Russia claims 1,246 drones down, Taiwan votes.", 2, 2, 988, RED, 20, true);
-  // region tabs
-  const ry = 190;
-  draw_text(12, ry, "REGIONS", 1, INK, true);
-  const tabs: [string, RGB][] = [
-    ["N AMERICA 8", NAVY],
-    ["LATIN AMERICA 3", NAVY2],
-    ["EUROPE 8", NAVY2],
-    ["E EUROPE 3", [60, 70, 110]],
-    ["MIDDLE EAST 9", DRED],
-    ["AFRICA 3", [120, 90, 40]],
-    ["S ASIA 1", [160, 60, 20]],
-    ["E ASIA 2", [40, 90, 120]],
-    ["SE ASIA 2", [20, 120, 100]],
-    ["OCEANIA 1", [20, 120, 100]],
+  // masthead: the paper's name, big and plain (bitmap face, not hand-drawn)
+  const mast = "THE WORLD TODAY";
+  draw_text_xy(Math.floor((W - text_w_xy(mast, 8)) / 2), 30, mast, 8, 11, INK, true);
+  // subhead: the three leads, red
+  const sub = "Kunar school blast kills 10, Russia claims 1,246 drones down, Taiwan votes.";
+  draw_text_xy(Math.floor((W - text_w_xy(sub, 2)) / 2), 112, sub, 2, 2, RED, true);
+  // lead story
+  lead(12, 134, 1000, 202);
+  // two secondaries
+  secondary(12, 344, 496, scene_drones, 2, "KYIV-MOSCOW", "E EUROPE", "Russia: 1,246 drones down", "Record haul claimed; Kyiv offers Black Sea truce. Moscow says all 1,246 downed overnight.", "CLAIM", DRED);
+  secondary(516, 344, 496, scene_taiwan, 3, "TAIPEI", "E ASIA", "Taiwan votes, China sends jets", "Elections in 22 cities; nuclear referendum too. China sends 33 warplanes, 8 warships.", "REPORTED", NAVY);
+  // six numbers
+  draw_text(12, 512, "THE DAY IN SIX NUMBERS", 2, INK, true);
+  hline(12, 530, 1000, INK, 2);
+  const nums: [string, string, string, RGB][] = [
+    ["10", "PUPILS KILLED IN KUNAR", "Mining depot blast; toll rose to 10.", RED],
+    ["1,246", "DRONES RUSSIA SAYS DOWNED", "Record haul claimed; Kyiv offers truce.", NAVY],
+    ["33", "WARPLANES NEAR TAIWAN", "Elections in 22 cities; referendum too.", NAVY2],
+    ["556BN", "EUROS IN GERMAN BUDGET", "Record budget passes in Berlin.", TEAL],
+    ["123", "DEATHS IN KENYA CULT CASE", "Cult leader guilty over Shakahola fasts.", DRED],
+    ["5.0", "CALIFORNIA QUAKE MAGNITUDE", "Glass breaks at LAX; jet aborts landing.", GREEN],
   ];
-  let tx = 86;
-  for (const [lab, c] of tabs) {
-    const w = text_w(lab, 1) + 10;
-    rect(tx, ry - 2, w, 14, c);
-    draw_text(tx + 5, ry, lab, 1, WHITE, true);
-    tx += w + 4;
+  for (let i = 0; i < nums.length; i++) {
+    const [v, lab, st, ac] = nums[i];
+    numcell(12 + (i % 3) * 338, 536 + Math.floor(i / 3) * 104, v, lab, st, ac);
   }
-  draw_text(12, ry + 16, "FIELDS: DISASTER / WAR / DEFENCE / POLITICS / LAW / VOTE / SHIP / AID / STORM / MIGRATION / MARKETS / HEALTH / SPACE / ENVIRONMENT / CULTURE / LABOUR / SPORT", 1, GREY);
-  // UTC strip
-  rect(4, 222, W - 8, 36, NAVY);
-  draw_text(12, 226, "THE DAY IN UTC", 1, GOLD, true);
-  draw_stroke_text(12, 237, "02:15 KUNAR SCHOOL BLAST  /  05:00 RUSSIA CLAIMS 1,246 DRONES  /  06:00 TAIWAN POLLS OPEN", 1, WHITE, true);
-  draw_stroke_text(12, 247, "14:00 US DISABLES PACIFIC ARCHER  /  18:30 MYANMAR STRIKE KILLS 20  /  20:15 CALIFORNIA QUAKE 5.0", 1, WHITE, true);
-  // heroes + the day in numbers (winner: stats live in a dark sidebar panel)
-  const hy = 264;
-  hero(12, hy, 244, scene_kunar, 1, "KUNAR", "S ASIA", "School blast kills 10 pupils", "Blast by a school; 110 hurt, mostly children.", "Mining depot blast; toll rose to 10.", "REPORTED", NAVY);
-  hero(264, hy, 244, scene_drones, 2, "KYIV-MOSCOW", "E EUROPE", "Russia: 1,246 drones down", "Record haul claimed; Kyiv offers Black Sea truce.", "Moscow's claim, unverified.", "CLAIM", DRED);
-  hero(516, hy, 244, scene_taiwan, 3, "TAIPEI", "E ASIA", "Taiwan votes, China sends jets", "Elections in 22 cities; nuclear referendum too.", "33 warplanes, 8 warships.", "REPORTED", NAVY);
-  // stats panel
-  const sx0 = 768;
-  rect(sx0, hy, 244, HERO_H, NAVY);
-  draw_text(sx0 + 10, hy + 8, "THE DAY IN NUMBERS", 1, GOLD, true);
-  const stats: [string, string][] = [
-    ["10", "PUPILS KILLED IN KUNAR"],
-    ["1,246", "DRONES RUSSIA SAYS DOWNED"],
-    ["33", "WARPLANES NEAR TAIWAN"],
-    ["556BN", "EUROS IN GERMAN BUDGET"],
-    ["123", "DEATHS IN KENYA CULT CASE"],
-    ["5.0", "CALIFORNIA QUAKE MAGNITUDE"],
-  ];
-  for (let i = 0; i < stats.length; i++) {
-    const [v, lab] = stats[i];
-    const sy0 = hy + 28 + i * 34;
-    draw_text(sx0 + 10, sy0, v, 3, WHITE, true);
-    draw_text(sx0 + 10, sy0 + 22, lab, 1, GOLD);
-  }
-  // 10 cards, 5 x 2, each with its own drawn scene
-  const cards: [number, string, string, string, string, string, RGB, (x: number, y: number, w: number, h: number) => void][] = [
-    [4, "GULF OF OMAN", "SHIP", "US disables ship in Gulf", "Pacific Archer held at sea.", "REPORTED", NAVY, scene_ship],
-    [5, "RIYADH", "WAR", "Missile at Riyadh stopped", "3rd Houthi weapon in 72h.", "REPORTED", DRED, scene_missile],
-    [6, "GAZA CITY", "AID", "2 MSF staff killed in Gaza", "MSF toll now 17 in Gaza.", "REPORTED", NAVY, scene_msf],
-    [7, "VICTORIA", "POLITICS", "Labor out after 12 years", "Liberals win; Wilson to lead.", "REPORTED", TEAL, scene_parliament],
-    [8, "MADRID", "VOTE", "Spain votes Sunday", "Final polls put PP ahead.", "FORECAST", NAVY2, scene_ballot],
-    [9, "BERLIN", "LAW", "Germany passes record budget", "556bn euros for 2027.", "REPORTED", NAVY, scene_reichstag],
-    [10, "NAIROBI", "LAW", "Cult leader guilty of 123", "Guilty over Shakahola fasts.", "REPORTED", DRED, scene_scales],
-    [11, "MAGWAY", "WAR", "Myanmar wedding strike", "Venue strike kills about 20.", "CLAIM", DRED, scene_pagoda],
-    [12, "US EAST COAST", "STORM", "Storm cuts power to 400k", "Thanksgiving storm hits US.", "REPORTED", GREEN, scene_storm],
-    [13, "CALIFORNIA", "DISASTER", "Quake 5.0 shakes LA", "Glass breaks at LAX; jet aborts landing.", "REPORTED", DRED, scene_quake],
-  ];
-  const cy = 508;
-  for (let i = 0; i < cards.length; i++) {
-    const [num, place, field, head, body, tg, col, sc] = cards[i];
-    const cx = 12 + (i % 5) * 201;
-    const cyy = cy + Math.floor(i / 5) * (CARD_H + 8);
-    card(cx, cyy, 193, sc, num, place, field, head, body, tg, col, col);
-  }
-  // map + ALSO
-  const my = 824;
-  border(12, my, 330, 108, INK, 2);
-  draw_text(20, my + 6, "WHERE IT HAPPENED", 1, NAVY, true);
-  draw_text(20, my + 18, "PINS MATCH STORY NUMBERS.", 1, GREY);
-  // simplified world: land blobs in roughly the right places
-  rect(24, my + 30, 306, 66, SKY2);
-  poly([[40, my + 40], [70, my + 34], [105, my + 32], [125, my + 38], [128, my + 46], [118, my + 52], [105, my + 58], [95, my + 62], [80, my + 56], [55, my + 48]], SAND); // N America
-  poly([[128, my + 32], [140, my + 30], [142, my + 36], [132, my + 38]], SAND); // Greenland
-  poly([[100, my + 64], [118, my + 64], [128, my + 70], [124, my + 80], [112, my + 86], [102, my + 78], [96, my + 70]], SAND); // S America
-  poly([[165, my + 36], [185, my + 33], [198, my + 38], [193, my + 44], [196, my + 50], [190, my + 53], [184, my + 48], [178, my + 46], [168, my + 42]], SAND); // Europe
-  poly([[172, my + 50], [195, my + 47], [212, my + 52], [216, my + 64], [206, my + 76], [192, my + 79], [182, my + 68], [172, my + 58]], SAND); // Africa
-  poly([[200, my + 36], [250, my + 32], [295, my + 36], [308, my + 44], [295, my + 52], [280, my + 56], [262, my + 62], [252, my + 68], [244, my + 62], [238, my + 66], [225, my + 58], [210, my + 48], [200, my + 42]], SAND); // Asia
-  ellipse(270, my + 62, 6, 4, SAND); // SE Asia islands
-  ellipse(282, my + 65, 5, 3, SAND);
-  poly([[160, my + 36], [164, my + 33], [166, my + 38], [162, my + 41]], SAND); // UK
-  poly([[300, my + 42], [306, my + 44], [304, my + 52], [298, my + 50]], SAND); // Japan
-  ellipse(212, my + 78, 4, 8, SAND); // Madagascar
-  ellipse(258, my + 68, 3, 3, SAND); // Sri Lanka
-  poly([[282, my + 76], [308, my + 74], [314, my + 80], [300, my + 86], [284, my + 83]], SAND); // Australia
-  const pins: [number, number, string][] = [
-    [250, my + 44, "1"],
-    [204, my + 38, "2"],
-    [282, my + 58, "3"],
-    [234, my + 58, "4"],
-    [212, my + 48, "6"],
-    [308, my + 84, "7"],
-    [172, my + 42, "8"],
-    [190, my + 36, "9"],
-    [198, my + 66, "10"],
-  ];
-  for (const [px_, py_, n] of pins) {
-    circle(px_, py_, 6, RED);
-    draw_text(px_ - 3, py_ - 4, n, 1, WHITE, true);
-  }
-  draw_text(20, my + 100, "PACIFIC / ATLANTIC / INDIAN OCEAN", 1, [90, 110, 130]);
-  // ALSO list
-  const ax = 354;
-  border(ax, my, 658, 108, INK, 2);
-  draw_text(ax + 8, my + 6, "ALSO ON SATURDAY 28 NOVEMBER  -  27 MORE STORIES", 1, INK, true);
-  const also: [number, string, string][] = [
+  // the rest of the day: 34 more stories, flat numbered list
+  draw_text(12, 744, "THE REST OF THE DAY - 34 MORE STORIES", 2, INK, true);
+  hline(12, 762, 1000, INK, 2);
+  const rest: [number, string, string][] = [
+    [4, "GULF OF OMAN", "US DISABLES SHIP IN GULF"],
+    [5, "RIYADH", "MISSILE AT RIYADH STOPPED"],
+    [6, "GAZA CITY", "2 MSF STAFF KILLED IN GAZA"],
+    [7, "VICTORIA", "LABOR OUT AFTER 12 YEARS"],
+    [8, "MADRID", "SPAIN VOTES SUNDAY"],
+    [11, "MAGWAY", "MYANMAR WEDDING STRIKE"],
+    [12, "US EAST COAST", "STORM CUTS POWER TO 400K"],
     [14, "KUWAIT", "SUMMONS IRAN ENVOY"],
     [15, "TAIPEI", "KMT HOLDS TAIPEI"],
     [16, "TALLINN", "ESTONIA SHUTS BORDER"],
@@ -1095,23 +1103,21 @@ function build(): void {
     [39, "PARIS", "S&P KEEPS FRANCE A+"],
     [40, "WASHINGTON", "SPACEX 1M SATS"],
   ];
-  for (let i = 0; i < also.length; i++) {
-    const [n, place, head] = also[i];
-    const col = Math.floor(i / 9);
-    const row = i % 9;
-    const x = ax + 8 + col * 212;
-    const y = my + 20 + row * 9;
-    const s = `${n} ${place} - ${head}`;
-    draw_stroke_text(x, y, s, 1, INK, true);
+  for (let i = 0; i < rest.length; i++) {
+    const [n, place, head] = rest[i];
+    const col = Math.floor(i / 12);
+    const row = i % 12;
+    draw_text(12 + col * 338, 768 + row * 14, `${n} ${place} - ${head}`, 1, INK, true);
   }
   // DATE CHECK
-  const dy = 940;
-  border(12, dy, 1000, 68, RED, 3);
-  draw_text(20, dy + 5, "DATE CHECK", 2, RED, true);
-  para(20, dy + 23, "EVERY STORY HERE IS DATED SATURDAY 28 NOVEMBER 2026. LEFT OUT: KUWAIT STRIKE (27 NOV) / BLACK FRIDAY (27 NOV) / HAMAS REPLY (27 NOV).", 2, 984, INK, 16, true);
-  draw_text(20, dy + 58, "HOW SURE - OFFICIAL = ON THE RECORD / REPORTED = ONE OUTLET / CLAIM = ONE SIDE / FORECAST = SCHEDULED TODAY", 1, RED, true);
+  const dy = 942;
+  border(12, dy, 1000, 54, RED, 3);
+  draw_text(20, dy + 6, "DATE CHECK", 2, RED, true);
+  draw_text(20, dy + 24, "EVERY STORY HERE IS DATED SATURDAY 28 NOVEMBER 2026.", 1, INK, true);
+  draw_text(20, dy + 33, "LEFT OUT: KUWAIT STRIKE (27 NOV) / BLACK FRIDAY (27 NOV) / HAMAS REPLY (27 NOV).", 1, INK, true);
+  draw_text(20, dy + 42, "HOW SURE: REPORTED = ONE OUTLET / CLAIM = ONE SIDE / FORECAST = SCHEDULED TODAY", 1, RED, true);
   // footer
-  center_text(1012, "SOURCES: REUTERS / AP / AFP / XINHUA / BBC - 2026-11-28  /  SCENES ARE DRAWN ILLUSTRATIONS, NOT PHOTOGRAPHS.", 1, GREY);
+  center_text(1002, "SOURCES: REUTERS / AP / AFP / XINHUA / BBC - 28 NOV 2026 / SCENES ARE DRAWN ILLUSTRATIONS, NOT PHOTOGRAPHS.", 1, GREY);
 }
 
 function main(): void {
