@@ -1056,10 +1056,10 @@ function scene_quake(x: number, y: number, w: number, h: number): void {
 }
 
 function tag(right: number, y: number, s: string, c: RGB): number {
-  const w = Math.round(serif_w(s, 1.5)) + 12;
+  const w = Math.round(plain_w(s, 1.5)) + 12;
   const x = Math.round(right - w);
   rect(x, y, w, 14, c);
-  draw_serif(x + 6, y + 2, s, 1.5, 1.5, WHITE, false);
+  draw_plain(x + 6, y + 2, s, 1.5, 1.5, WHITE, false);
   return w;
 }
 
@@ -1233,12 +1233,59 @@ function numcell(x: number, y: number, v: string, label: string, story: string, 
   serif_para(x + 16, y + 72, story, 1.5, 1.5, 300, GREY, 25, false);
 }
 
+// ---- v10: a plain, ordinary sans ("biasa aja") ----
+// Same STROKE glyphs, but no serif feet and no thick/thin contrast: one
+// even stroke, a normal weight (0.55u, +1 when bold). The user said the
+// serif was still too thick twice, then asked for a normal font.
+function plain_w(s: string, sx: number): number {
+  return s.length * 6 * sx - sx;
+}
+
+function draw_plain(x: number, y: number, s: string, sx: number, sy: number, c: RGB, bold = false): number {
+  const w = Math.max(1, Math.round(0.55 * sx)) + (bold ? 1 : 0);
+  let cx = x;
+  for (const ch of s) {
+    const strokes = STROKE[ch] ?? [];
+    for (const stroke of strokes) {
+      const pts = stroke.map(([px_, py_]) => [Math.round(cx + px_ * sx), Math.round(y + py_ * sy)] as [number, number]);
+      for (let i = 0; i + 1 < pts.length; i++) {
+        stroke_path([pts[i], pts[i + 1]], w, c);
+      }
+      if (pts.length === 1) circle(pts[0][0], pts[0][1], Math.ceil(w / 2), c);
+    }
+    cx += 6 * sx;
+  }
+  return cx;
+}
+
+function plain_para(x: number, y: number, s: string, sx: number, sy: number, max_w: number, c: RGB, lh?: number, bold = false): number {
+  const lineH = lh ?? 15 * sy + 2;
+  const words = s.split(" ");
+  const lines: string[] = [];
+  let cur = "";
+  for (const wd of words) {
+    const t = (cur + " " + wd).trim();
+    if (plain_w(t, sx) <= max_w) cur = t;
+    else {
+      if (cur) lines.push(cur);
+      cur = wd;
+    }
+  }
+  if (cur) lines.push(cur);
+  let yy = y;
+  for (const ln of lines) {
+    draw_plain(x, yy, ln, sx, sy, c, bold);
+    yy += lineH;
+  }
+  return yy;
+}
+
 // ---- v7: the top news-29 entry's layout, with 28 Nov stories ----
 // Red numbered circle on a scene, white number centred.
 function num_circle(x: number, y: number, n: number, r: number, sx: number): void {
   circle(x, y, r, DRED);
   const s = String(n);
-  draw_serif(x - Math.floor(serif_w(s, sx) / 2), y - Math.floor(3.5 * sx), s, sx, sx, WHITE, true);
+  draw_plain(x - Math.floor(plain_w(s, sx) / 2), y - Math.floor(3.5 * sx), s, sx, sx, WHITE, true);
 }
 
 // Big hero card (2 across): scene + number + dark bar, kicker + tag,
@@ -1249,19 +1296,19 @@ function hero_card(x: number, y: number, w: number, scene: (x: number, y: number
   scene(x + 2, y + 2, w - 4, 88);
   num_circle(x + 16, y + 16, num, 11, 1.5);
   rect(x + 2, y + 74, w - 4, 16, NAVY);
-  draw_serif(Math.floor(x + w / 2 - serif_w(bar, 1.5) / 2), y + 77, bar, 1.5, 1.5, WHITE, true);
-  draw_serif(x + 8, y + 96, kicker, 1.5, 1.5, RED, false);
+  draw_plain(Math.floor(x + w / 2 - plain_w(bar, 1.5) / 2), y + 77, bar, 1.5, 1.5, WHITE, true);
+  draw_plain(x + 8, y + 96, kicker, 1.5, 1.5, RED, false);
   tag(x + w - 4, y + 94, tag_s, tag_c);
   let yy = y + 110;
-  yy = serif_para(x + 8, yy, headline, 2, 3, w - 16, INK, 24, true);
+  yy = plain_para(x + 8, yy, headline, 2, 3, w - 16, INK, 24, true);
   yy += 2;
-  yy = serif_para(x + 8, yy, body, 1.5, 1.5, w - 16, GREY, 18, false);
+  yy = plain_para(x + 8, yy, body, 1.5, 1.5, w - 16, GREY, 18, false);
   yy += 2;
-  draw_serif(x + 8, yy, "WHY IT MATTERS", 1.5, 1.5, RED, false);
+  draw_plain(x + 8, yy, "WHY IT MATTERS", 1.5, 1.5, RED, false);
   yy += 12;
-  yy = serif_para(x + 8, yy, why, 1.5, 1.5, w - 16, INK, 18, false);
+  yy = plain_para(x + 8, yy, why, 1.5, 1.5, w - 16, INK, 18, false);
   yy += 2;
-  draw_serif(x + 8, yy, source, 1.5, 1.5, GREY, false);
+  draw_plain(x + 8, yy, source, 1.5, 1.5, GREY, false);
 }
 
 // Small card (3 across): same shape, shorter. Fixed height 162.
@@ -1271,29 +1318,29 @@ function small_card(x: number, y: number, w: number, scene: (x: number, y: numbe
   scene(x + 2, y + 2, w - 4, 56);
   num_circle(x + 13, y + 13, num, 9, 1);
   rect(x + 2, y + 44, w - 4, 14, NAVY);
-  draw_serif(Math.floor(x + w / 2 - serif_w(bar, 1.5) / 2), y + 46, bar, 1.5, 1.5, WHITE, true);
-  draw_serif(x + 8, y + 62, kicker, 1.5, 1.5, RED, false);
+  draw_plain(Math.floor(x + w / 2 - plain_w(bar, 1.5) / 2), y + 46, bar, 1.5, 1.5, WHITE, true);
+  draw_plain(x + 8, y + 62, kicker, 1.5, 1.5, RED, false);
   tag(x + w - 4, y + 60, tag_s, tag_c);
   let yy = y + 78;
-  yy = serif_para(x + 8, yy, headline, 1.5, 3, w - 16, INK, 24, true);
+  yy = plain_para(x + 8, yy, headline, 1.5, 3, w - 16, INK, 24, true);
   yy += 2;
-  yy = serif_para(x + 8, yy, body, 1.5, 1.5, w - 16, GREY, 18, false);
+  yy = plain_para(x + 8, yy, body, 1.5, 1.5, w - 16, GREY, 18, false);
   yy += 2;
-  draw_serif(x + 8, yy, source, 1.5, 1.5, GREY, false);
+  draw_plain(x + 8, yy, source, 1.5, 1.5, GREY, false);
 }
 
 function build(): void {
   border(0, 0, W, H, RED, 3);
   // top bar: paper name + counts
-  draw_serif(12, 10, "THE WORLD TODAY", 1.5, 1.5, INK, false);
+  draw_plain(12, 10, "THE WORLD TODAY", 1.5, 1.5, INK, false);
   const counts = "40 DATED STORIES · 10 REGIONS";
-  draw_serif(W - 12 - serif_w(counts, 1.5), 10, counts, 1.5, 1.5, INK, false);
+  draw_plain(W - 12 - plain_w(counts, 1.5), 10, counts, 1.5, 1.5, INK, false);
   hline(4, 24, W - 8, INK, 2);
   // masthead: the date, huge bold serif, left-aligned (sy 5: wider, more
   // open letters than the condensed 6,6 — the user said the type was too thick)
-  draw_serif(12, 30, "Saturday 28 November 2026", 6, 5, INK, true);
+  draw_plain(12, 30, "Saturday 28 November 2026", 6, 5, INK, true);
   // subhead: the three leads, red
-  draw_serif(12, 78, "Kunar school blast kills 10 · Russia claims 1,246 drones down · Taiwan votes.", 2, 2, RED, false);
+  draw_plain(12, 78, "Kunar school blast kills 10 · Russia claims 1,246 drones down · Taiwan votes.", 2, 2, RED, false);
   hline(12, 96, 1000, INK, 2);
   // stats row: four big red numbers
   const stats: [string, string][] = [
@@ -1305,8 +1352,8 @@ function build(): void {
   for (let i = 0; i < stats.length; i++) {
     const cx = 12 + i * 250;
     if (i > 0) line(cx, 102, cx, 150, LGREY);
-    draw_serif(cx + 8, 102, stats[i][0], 4, 4, RED, true);
-    draw_serif(cx + 8, 136, stats[i][1], 1.5, 1.5, GREY, false);
+    draw_plain(cx + 8, 102, stats[i][0], 4, 4, RED, true);
+    draw_plain(cx + 8, 136, stats[i][1], 1.5, 1.5, GREY, false);
   }
   // region tabs: the six biggest regions
   const tabs: [string, RGB][] = [
@@ -1319,9 +1366,9 @@ function build(): void {
   ];
   let tx = 12;
   for (const [t, c] of tabs) {
-    const tw = Math.round(serif_w(t, 1.5)) + 16;
+    const tw = Math.round(plain_w(t, 1.5)) + 16;
     rect(tx, 156, tw, 22, c);
-    draw_serif(tx + 8, 161, t, 1.5, 1.5, WHITE, false);
+    draw_plain(tx + 8, 161, t, 1.5, 1.5, WHITE, false);
     tx += tw + 6;
   }
   // two heroes
@@ -1336,7 +1383,7 @@ function build(): void {
   small_card(348, 582, 328, scene_missile, 5, "MISSILES DOWNED", "RIYADH · WAR", "REPORTED", ORANGE, "Missile at Riyadh stopped", "Saudi defences stop Houthi missiles over Riyadh.", "REUTERS");
   small_card(684, 582, 328, scene_storm, 12, "POWER TO 400K", "US EAST COAST · STORM", "REPORTED", ORANGE, "Storm cuts power to 400K", "A storm cuts power to 400,000 on the US East Coast.", "AP");
   // the rest of the day: 32 more stories, three columns
-  draw_serif(12, 750, "ALSO ON SATURDAY 28 NOVEMBER - 32 MORE DATED STORIES", 2, 2, INK, true);
+  draw_plain(12, 750, "ALSO ON SATURDAY 28 NOVEMBER - 32 MORE DATED STORIES", 2, 2, INK, true);
   hline(12, 768, 1000, INK, 2);
   const rest: [number, string, string][] = [
     [4, "Gulf of Oman", "US disables ship"],
@@ -1376,15 +1423,15 @@ function build(): void {
     const [n, place, head] = rest[i];
     const col = Math.floor(i / 11);
     const row = i % 11;
-    draw_serif(12 + col * 336, 774 + row * 15, `${n} ${place}: ${head}`, 1.5, 1.5, INK, false);
+    draw_plain(12 + col * 336, 774 + row * 15, `${n} ${place}: ${head}`, 1.5, 1.5, INK, false);
   }
   // DATE CHECK
   const dy = 946;
   border(12, dy, 1000, 60, RED, 3);
-  draw_serif(20, dy + 4, "DATE CHECK", 2, 2, RED, true);
-  draw_serif(20, dy + 21, "CONFIRMED: official count or several outlets · OFFICIAL: an authority's word · REPORTED: one outlet", 1.5, 1.5, INK, false);
-  draw_serif(20, dy + 33, "CLAIM: one side. LEFT OUT: KUWAIT STRIKE (27 NOV) / BLACK FRIDAY (27 NOV) / HAMAS REPLY (27 NOV).", 1.5, 1.5, INK, false);
-  draw_serif(20, dy + 45, "SCENES ARE DRAWINGS, NOT PHOTOGRAPHS. SOURCES: REUTERS / AP / AFP / XINHUA / BBC.", 1.5, 1.5, RED, false);
+  draw_plain(20, dy + 4, "DATE CHECK", 2, 2, RED, true);
+  draw_plain(20, dy + 21, "CONFIRMED: official count or several outlets · OFFICIAL: an authority's word · REPORTED: one outlet", 1.5, 1.5, INK, false);
+  draw_plain(20, dy + 33, "CLAIM: one side. LEFT OUT: KUWAIT STRIKE (27 NOV) / BLACK FRIDAY (27 NOV) / HAMAS REPLY (27 NOV).", 1.5, 1.5, INK, false);
+  draw_plain(20, dy + 45, "SCENES ARE DRAWINGS, NOT PHOTOGRAPHS. SOURCES: REUTERS / AP / AFP / XINHUA / BBC.", 1.5, 1.5, RED, false);
 }
 
 
