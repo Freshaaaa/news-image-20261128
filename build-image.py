@@ -195,8 +195,8 @@ def banner_taiwan(d, x0, y0, x1, y1):
     d.rectangle([bx + int(bw * 0.36), by - int(h * 0.07), bx + int(bw * 0.64), by + int(h * 0.06)], fill=(255, 255, 255))
     d.line([(bx + int(bw * 0.40), by - int(h * 0.02)), (bx + int(bw * 0.48), by + int(h * 0.03))], fill=(185, 28, 28), width=2)
     d.line([(bx + int(bw * 0.48), by + int(h * 0.03)), (bx + int(bw * 0.60), by - int(h * 0.05))], fill=(185, 28, 28), width=2)
-    d.rectangle([bx + int(bw * 0.24), by + int(bh * 0.55), bx + int(bw * 0.76), by + int(bh * 0.64)], fill=(255, 255, 255))
-    d.text((bx + int(bw * 0.28), by + int(bh * 0.56)), "VOTE", font=f(SANS_B, 10), fill=(17, 17, 17))
+    d.rectangle([bx + int(bw * 0.24), by + int(bh * 0.50), bx + int(bw * 0.76), by + int(bh * 0.80)], fill=(255, 255, 255))
+    d.text((bx + int(bw * 0.28), by + int(bh * 0.55)), "VOTE", font=f(SANS_B, 10), fill=(17, 17, 17))
     for fx in [0.48, 0.60, 0.72, 0.84]:
         fx_ = x0 + int(w * fx)
         d.line([(fx_, y0 + int(h * 0.58)), (fx_, y0 + int(h * 0.82))], fill=(17, 17, 17), width=2)
@@ -466,8 +466,8 @@ ALSO_ON = [
 
 # lon/lat for the 11 card pins on the map
 PINS = [
-    (76, 38), (28, 54), (121, 25), (66, 15), (47, 17), (29, 34),
-    (145, -38), (-4, 40), (10, 55), (38, -5), (99, 16),
+    (76, 38), (32, 52), (123, 26), (68, 13), (44, 19), (29, 34),
+    (145, -38), (-4, 40), (6, 56), (38, -5), (97, 14),
 ]
 
 
