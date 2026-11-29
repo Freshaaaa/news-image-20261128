@@ -458,6 +458,7 @@ const STROKE: Record<string, number[][][]> = {
   "8": [[[1, 0], [3, 0], [4, 1], [3, 2], [1, 2], [0, 1], [1, 0]], [[1, 2], [3, 2], [4, 3], [4, 5], [3, 6], [1, 6], [0, 5], [0, 4], [1, 2]]],
   "9": [[[1, 0], [3, 0], [4, 1], [4, 5], [3, 6], [1, 6], [0, 5], [0, 3], [1, 2], [3, 2]]],
   ".": [[[2, 6], [2, 6]]],
+  "·": [[[2, 3], [2, 3]]],
   ",": [[[2, 5], [1, 6]]],
   ":": [[[2, 2], [2, 2]], [[2, 4], [2, 4]]],
   ";": [[[2, 2], [2, 2]], [[2, 4], [1, 6]]],
@@ -1053,8 +1054,8 @@ function scene_quake(x: number, y: number, w: number, h: number): void {
 }
 
 function tag(right: number, y: number, s: string, c: RGB): number {
-  const w = serif_w(s, 1.5) + 12;
-  const x = right - w;
+  const w = Math.round(serif_w(s, 1.5)) + 12;
+  const x = Math.round(right - w);
   rect(x, y, w, 14, c);
   draw_serif(x + 6, y + 2, s, 1.5, 1.5, WHITE, false);
   return w;
@@ -1230,95 +1231,159 @@ function numcell(x: number, y: number, v: string, label: string, story: string, 
   serif_para(x + 16, y + 72, story, 1.5, 1.5, 300, GREY, 25, false);
 }
 
+// ---- v7: the top news-29 entry's layout, with 28 Nov stories ----
+// Red numbered circle on a scene, white number centred.
+function num_circle(x: number, y: number, n: number, r: number, sx: number): void {
+  circle(x, y, r, DRED);
+  const s = String(n);
+  draw_serif(x - Math.floor(serif_w(s, sx) / 2), y - Math.floor(3.5 * sx), s, sx, sx, WHITE, true);
+}
+
+// Big hero card (2 across): scene + number + dark bar, kicker + tag,
+// headline, body, WHY IT MATTERS, source. Fixed height 224.
+function hero_card(x: number, y: number, w: number, scene: (x: number, y: number, w: number, h: number) => void, num: number, bar: string, kicker: string, tag_s: string, tag_c: RGB, headline: string, body: string, why: string, source: string): void {
+  const h = 224;
+  border(x, y, w, h, LGREY, 2);
+  scene(x + 2, y + 2, w - 4, 88);
+  num_circle(x + 16, y + 16, num, 11, 1.5);
+  rect(x + 2, y + 74, w - 4, 16, NAVY);
+  draw_serif(Math.floor(x + w / 2 - serif_w(bar, 1.5) / 2), y + 77, bar, 1.5, 1.5, WHITE, true);
+  draw_serif(x + 8, y + 96, kicker, 1.5, 1.5, RED, false);
+  tag(x + w - 4, y + 94, tag_s, tag_c);
+  let yy = y + 110;
+  yy = serif_para(x + 8, yy, headline, 2, 3, w - 16, INK, 24, true);
+  yy += 2;
+  yy = serif_para(x + 8, yy, body, 1.5, 1.5, w - 16, GREY, 18, false);
+  yy += 2;
+  draw_serif(x + 8, yy, "WHY IT MATTERS", 1.5, 1.5, RED, false);
+  yy += 12;
+  yy = serif_para(x + 8, yy, why, 1.5, 1.5, w - 16, INK, 18, false);
+  yy += 2;
+  draw_serif(x + 8, yy, source, 1.5, 1.5, GREY, false);
+}
+
+// Small card (3 across): same shape, shorter. Fixed height 162.
+function small_card(x: number, y: number, w: number, scene: (x: number, y: number, w: number, h: number) => void, num: number, bar: string, kicker: string, tag_s: string, tag_c: RGB, headline: string, body: string, source: string): void {
+  const h = 162;
+  border(x, y, w, h, LGREY, 2);
+  scene(x + 2, y + 2, w - 4, 56);
+  num_circle(x + 13, y + 13, num, 9, 1);
+  rect(x + 2, y + 44, w - 4, 14, NAVY);
+  draw_serif(Math.floor(x + w / 2 - serif_w(bar, 1.5) / 2), y + 46, bar, 1.5, 1.5, WHITE, true);
+  draw_serif(x + 8, y + 62, kicker, 1.5, 1.5, RED, false);
+  tag(x + w - 4, y + 60, tag_s, tag_c);
+  let yy = y + 78;
+  yy = serif_para(x + 8, yy, headline, 1.5, 3, w - 16, INK, 24, true);
+  yy += 2;
+  yy = serif_para(x + 8, yy, body, 1.5, 1.5, w - 16, GREY, 18, false);
+  yy += 2;
+  draw_serif(x + 8, yy, source, 1.5, 1.5, GREY, false);
+}
+
 function build(): void {
   border(0, 0, W, H, RED, 3);
-  // top bar: the date + the counts
-  draw_serif(14, 10, "SATURDAY 28 NOVEMBER 2026", 1.5, 1.5, INK, false);
-  const counts = "40 STORIES / 10 REGIONS / 17 FIELDS";
-  draw_serif(W - 14 - serif_w(counts, 1.5), 10, counts, 1.5, 1.5, INK, false);
+  // top bar: paper name + counts
+  draw_serif(12, 10, "THE WORLD TODAY", 1.5, 1.5, INK, false);
+  const counts = "40 DATED STORIES · 10 REGIONS";
+  draw_serif(W - 12 - serif_w(counts, 1.5), 10, counts, 1.5, 1.5, INK, false);
   hline(4, 24, W - 8, INK, 2);
-  // masthead: the paper's name, big bold serif (like the top news-29 entry)
-  const mast = "THE WORLD TODAY";
-  draw_serif(Math.floor((W - serif_w(mast, 9)) / 2), 30, mast, 9, 9, INK, true);
+  // masthead: the date, huge bold serif, left-aligned
+  draw_serif(12, 30, "Saturday 28 November 2026", 6, 6, INK, true);
   // subhead: the three leads, red
-  const sub = "Kunar school blast kills 10, Russia claims 1,246 drones down, Taiwan votes.";
-  draw_serif(Math.floor((W - serif_w(sub, 2)) / 2), 112, sub, 2, 2, RED, false);
-  // lead story
-  lead(12, 134, 1000, 202);
-  // two secondaries
-  secondary(12, 344, 496, scene_drones, 2, "KYIV-MOSCOW", "E EUROPE", "Russia: 1,246 drones down", "Record haul claimed; Kyiv offers Black Sea truce.", "CLAIM", DRED);
-  secondary(516, 344, 496, scene_taiwan, 3, "TAIPEI", "E ASIA", "Taiwan votes, China sends jets", "Elections in 22 cities; nuclear referendum too.", "REPORTED", NAVY);
-  // six numbers
-  draw_serif(12, 524, "THE DAY IN SIX NUMBERS", 2, 2, INK, true);
-  hline(12, 542, 1000, INK, 2);
-  const nums: [string, string, string, RGB][] = [
-    ["10", "PUPILS KILLED IN KUNAR", "Mining depot blast kills 10.", RED],
-    ["1,246", "DRONES RUSSIA SAYS DOWNED", "Moscow claims record haul.", NAVY],
-    ["33", "WARPLANES NEAR TAIWAN", "Elections in 22 cities.", NAVY2],
-    ["556BN", "EUROS IN GERMAN BUDGET", "Record budget passes.", TEAL],
-    ["123", "DEATHS IN KENYA CULT CASE", "Cult leader guilty.", DRED],
-    ["5.0", "CALIFORNIA QUAKE MAGNITUDE", "Glass breaks at LAX.", GREEN],
+  draw_serif(12, 78, "Kunar school blast kills 10 · Russia claims 1,246 drones down · Taiwan votes.", 2, 2, RED, false);
+  hline(12, 96, 1000, INK, 2);
+  // stats row: four big red numbers
+  const stats: [string, string][] = [
+    ["10 · 110", "dead and hurt in Kunar"],
+    ["1,246", "drones Russia says downed"],
+    ["22", "Taiwan cities vote"],
+    ["556BN", "euros in German budget"],
   ];
-  for (let i = 0; i < nums.length; i++) {
-    const [v, lab, st, ac] = nums[i];
-    numcell(12 + (i % 3) * 338, 548 + Math.floor(i / 3) * 104, v, lab, st, ac);
+  for (let i = 0; i < stats.length; i++) {
+    const cx = 12 + i * 250;
+    if (i > 0) line(cx, 102, cx, 150, LGREY);
+    draw_serif(cx + 8, 102, stats[i][0], 4, 4, RED, true);
+    draw_serif(cx + 8, 136, stats[i][1], 1.5, 1.5, GREY, false);
   }
-  // the rest of the day: 34 more stories, flat numbered list
-  draw_serif(12, 756, "THE REST OF THE DAY - 34 MORE STORIES", 2, 2, INK, true);
-  hline(12, 774, 1000, INK, 2);
+  // region tabs: the six biggest regions
+  const tabs: [string, RGB][] = [
+    ["MIDDLE EAST 9", ORANGE],
+    ["EUROPE 8", NAVY2],
+    ["N. AMERICA 8", NAVY],
+    ["E EUROPE 3", RED],
+    ["AFRICA 3", TEAL],
+    ["S. AMERICA 3", GREEN],
+  ];
+  let tx = 12;
+  for (const [t, c] of tabs) {
+    const tw = Math.round(serif_w(t, 1.5)) + 16;
+    rect(tx, 156, tw, 22, c);
+    draw_serif(tx + 8, 161, t, 1.5, 1.5, WHITE, false);
+    tx += tw + 6;
+  }
+  // two heroes
+  hero_card(12, 184, 496, scene_kunar, 1, "10 KILLED · 110 HURT", "KUNAR · DISASTER", "REPORTED", ORANGE, "School blast kills 10 pupils", "Blast by a school in Kunar; 110 hurt, mostly children. Toll reports differ: 7 to 10 killed.", "Mining explosives stored beside a school.", "REUTERS");
+  hero_card(516, 184, 496, scene_drones, 2, "1,246 DOWNED · CLAIM", "KYIV-MOSCOW · WAR", "CLAIM", DRED, "Russia: 1,246 drones down", "Record haul claimed; Kyiv offers Black Sea truce. Moscow says all 1,246 downed overnight.", "Moscow's claim, if true, is a record haul.", "REUTERS");
+  // three small cards
+  small_card(12, 414, 328, scene_taiwan, 3, "22 CITIES VOTE", "TAIPEI · ELECTION", "REPORTED", ORANGE, "Taiwan votes, China sends jets", "Elections in 22 cities; nuclear referendum too.", "REUTERS · AP");
+  small_card(348, 414, 328, scene_ballot, 8, "SPAIN VOTES", "MADRID · ELECTION", "FORECAST", TEAL, "Spain votes Sunday", "Voters choose a new parliament; the far right may decide it.", "REUTERS");
+  small_card(684, 414, 328, scene_parliament, 7, "LABOR OUT", "VICTORIA · POLITICS", "REPORTED", ORANGE, "Labor out after 12 years", "Labor's long run ends; the Coalition sweeps the state.", "AAP");
+  // three more small cards
+  small_card(12, 582, 328, scene_msf, 6, "2 MSF STAFF KILLED", "GAZA CITY · WAR", "REPORTED", ORANGE, "2 MSF staff killed in Gaza", "Two MSF staff killed; funerals held in Gaza City.", "MSF · REUTERS");
+  small_card(348, 582, 328, scene_missile, 5, "MISSILES DOWNED", "RIYADH · WAR", "REPORTED", ORANGE, "Missile at Riyadh stopped", "Saudi defences stop Houthi missiles over Riyadh.", "REUTERS");
+  small_card(684, 582, 328, scene_storm, 12, "POWER TO 400K", "US EAST COAST · STORM", "REPORTED", ORANGE, "Storm cuts power to 400K", "A storm cuts power to 400,000 on the US East Coast.", "AP");
+  // the rest of the day: 32 more stories, three columns
+  draw_serif(12, 750, "ALSO ON SATURDAY 28 NOVEMBER - 32 MORE DATED STORIES", 2, 2, INK, true);
+  hline(12, 768, 1000, INK, 2);
   const rest: [number, string, string][] = [
-    [4, "GULF OF OMAN", "US DISABLES SHIP"],
-    [5, "RIYADH", "MISSILE AT RIYADH STOPPED"],
-    [6, "GAZA CITY", "2 MSF STAFF KILLED"],
-    [7, "VICTORIA", "LABOR OUT AFTER 12 YEARS"],
-    [8, "MADRID", "SPAIN VOTES SUNDAY"],
-    [11, "MAGWAY", "MYANMAR WEDDING STRIKE"],
-    [12, "US EAST COAST", "STORM CUTS POWER"],
-    [14, "KUWAIT", "SUMMONS IRAN ENVOY"],
-    [15, "TAIPEI", "KMT HOLDS TAIPEI"],
-    [16, "TALLINN", "ESTONIA SHUTS BORDER"],
-    [17, "SUDAN", "MAQANZA RETAKEN"],
-    [18, "FALKLANDS", "18-3 VOTE"],
-    [19, "KYIV", "DRONE ATTACK"],
-    [20, "TAIZ", "AIRSTRIKE KILLS 11"],
-    [21, "GAZA", "1.3M FACE FLOODS"],
-    [22, "EL HIERRO", "14 DEAD"],
-    [23, "HORMUZ", "DRONE DOWNED"],
-    [24, "SEATTLE", "AMAZON STRIKE"],
-    [25, "WALL ST", "STOCKS RALLY"],
-    [26, "NYON", "UEFA PROBE"],
-    [27, "MANILA", "TYPHOON ALERT"],
-    [28, "GENEVA", "HUNGER WARNING"],
-    [29, "NEW YORK", "MACY'S PARADE REDO"],
-    [30, "WASHINGTON", "TRUMP HOLDS LINE"],
-    [31, "JERUSALEM", "UNITY OFFER"],
-    [32, "LIMA", "HELO CRASH KILLS 8"],
-    [33, "PERU", "EL NINO FLOODS"],
-    [34, "CANARY IS", "8 BODIES ON BOAT"],
-    [35, "KYIV", "ZELENSKY HITS TRUMP"],
-    [36, "WASHINGTON", "DENIES CLOUD HACK"],
-    [37, "KAMPALA", "EBOLA VACCINE TRIAL"],
-    [38, "JEDDAH", "HOUTHI STRIKES"],
-    [39, "PARIS", "S&P KEEPS FRANCE A+"],
-    [40, "WASHINGTON", "SPACEX 1M SATS"],
+    [4, "Gulf of Oman", "US disables ship"],
+    [9, "Berlin", "Record budget passes"],
+    [10, "Kenya", "Cult leader guilty"],
+    [11, "Magway", "Myanmar wedding strike"],
+    [13, "California", "Quake M5.0"],
+    [14, "Kuwait", "Summons Iran envoy"],
+    [15, "Taipei", "KMT holds Taipei"],
+    [16, "Tallinn", "Estonia shuts border"],
+    [17, "Sudan", "Maqanza retaken"],
+    [18, "Falklands", "18-3 vote"],
+    [19, "Kyiv", "Drone attack"],
+    [20, "Taiz", "Airstrike kills 11"],
+    [21, "Gaza", "1.3M face floods"],
+    [22, "El Hierro", "14 dead"],
+    [23, "Hormuz", "Drone downed"],
+    [24, "Seattle", "Amazon strike"],
+    [25, "Wall St", "Stocks rally"],
+    [26, "Nyon", "UEFA probe"],
+    [27, "Manila", "Typhoon alert"],
+    [28, "Geneva", "Hunger warning"],
+    [29, "New York", "Macy's parade redo"],
+    [30, "Washington", "Trump holds line"],
+    [31, "Jerusalem", "Unity offer"],
+    [32, "Lima", "Helo crash kills 8"],
+    [33, "Peru", "El Nino floods"],
+    [34, "Canary Is", "8 bodies on boat"],
+    [35, "Kyiv", "Zelensky hits Trump"],
+    [36, "Washington", "Denies cloud hack"],
+    [37, "Kampala", "Ebola vaccine trial"],
+    [38, "Jeddah", "Houthi strikes"],
+    [39, "Paris", "S&P keeps France A+"],
+    [40, "Washington", "SpaceX 1M sats"],
   ];
   for (let i = 0; i < rest.length; i++) {
     const [n, place, head] = rest[i];
-    const col = Math.floor(i / 12);
-    const row = i % 12;
-    draw_serif(12 + col * 338, 780 + row * 14, `${n} ${place} - ${head}`, 1.5, 1.5, INK, false);
+    const col = Math.floor(i / 11);
+    const row = i % 11;
+    draw_serif(12 + col * 336, 774 + row * 15, `${n} ${place}: ${head}`, 1.5, 1.5, INK, false);
   }
   // DATE CHECK
-  const dy = 948;
-  border(12, dy, 1000, 52, RED, 3);
-  draw_serif(20, dy + 2, "DATE CHECK", 2, 2, RED, true);
-  draw_serif(20, dy + 18, "EVERY STORY HERE IS DATED SATURDAY 28 NOVEMBER 2026.", 1.5, 1.5, INK, false);
-  draw_serif(20, dy + 29, "LEFT OUT: KUWAIT STRIKE (27 NOV) / BLACK FRIDAY (27 NOV) / HAMAS REPLY (27 NOV).", 1.5, 1.5, INK, false);
-  draw_serif(20, dy + 40, "HOW SURE: REPORTED = ONE OUTLET / CLAIM = ONE SIDE / FORECAST = SCHEDULED TODAY", 1.5, 1.5, RED, false);
-  // footer
-  const foot = "SOURCES: REUTERS / AP / AFP / XINHUA / BBC - 28 NOV 2026 / SCENES ARE DRAWN ILLUSTRATIONS, NOT PHOTOGRAPHS.";
-  draw_serif(Math.floor((W - serif_w(foot, 1.5)) / 2), 1008, foot, 1.5, 1.5, GREY, false);
+  const dy = 946;
+  border(12, dy, 1000, 60, RED, 3);
+  draw_serif(20, dy + 4, "DATE CHECK", 2, 2, RED, true);
+  draw_serif(20, dy + 21, "CONFIRMED: official count or several outlets · OFFICIAL: an authority's word · REPORTED: one outlet", 1.5, 1.5, INK, false);
+  draw_serif(20, dy + 33, "CLAIM: one side. LEFT OUT: KUWAIT STRIKE (27 NOV) / BLACK FRIDAY (27 NOV) / HAMAS REPLY (27 NOV).", 1.5, 1.5, INK, false);
+  draw_serif(20, dy + 45, "SCENES ARE DRAWINGS, NOT PHOTOGRAPHS. SOURCES: REUTERS / AP / AFP / XINHUA / BBC.", 1.5, 1.5, RED, false);
 }
+
 
 function main(): void {
   build();
