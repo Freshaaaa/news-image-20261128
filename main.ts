@@ -520,6 +520,71 @@ function thick_line(x0: number, y0: number, x1: number, y1: number, c: RGB, w: n
   }
 }
 
+// ---- bold serif face: the STROKE glyphs, drawn heavy with a round brush ----
+// The screenshot the user sent (a top news-29 entry) sets the type: a proper
+// bold newspaper serif — thick verticals, thin horizontals, serif feet.
+// Same glyphs as the thin v2 stroke face, but each segment gets its own
+// weight by orientation (vertical 1.15u, horizontal 0.6u, diagonal 0.85u),
+// stamped with the round brush, plus serif feet at vertical-stem ends.
+function serif_w(s: string, sx: number): number {
+  return s.length * 6 * sx - sx;
+}
+
+function draw_serif(x: number, y: number, s: string, sx: number, sy: number, c: RGB, bold = false): number {
+  const wv = Math.max(1, Math.round(1.15 * sx)) + (bold ? 1 : 0);
+  const wh = Math.max(1, Math.round(0.6 * sx)) + (bold ? 1 : 0);
+  const wd = Math.max(1, Math.round(0.85 * sx)) + (bold ? 1 : 0);
+  const foot_w = Math.max(1, Math.round(0.5 * sx));
+  const foot_half = 0.8 * sx;
+  let cx = x;
+  for (const ch of s) {
+    const strokes = STROKE[ch] ?? [];
+    for (const stroke of strokes) {
+      const pts = stroke.map(([px_, py_]) => [cx + px_ * sx, y + py_ * sy] as [number, number]);
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const dx = stroke[i + 1][0] - stroke[i][0];
+        const dy = stroke[i + 1][1] - stroke[i][1];
+        const w = dx === 0 ? wv : dy === 0 ? wh : wd;
+        stroke_path([pts[i], pts[i + 1]], w, c);
+        if (dx === 0 && Math.abs(dy) >= 3) {
+          // serif feet at both ends of a vertical stem
+          for (const p of [pts[i], pts[i + 1]]) {
+            stroke_path([[p[0] - foot_half, p[1]], [p[0] + foot_half, p[1]]], foot_w, c);
+          }
+        }
+      }
+      // round the joints between segments
+      for (let i = 1; i + 1 < pts.length; i++) {
+        circle(pts[i][0], pts[i][1], Math.ceil(wd / 2), c);
+      }
+      if (pts.length === 1) circle(pts[0][0], pts[0][1], Math.ceil(wv / 2), c);
+    }
+    cx += 6 * sx;
+  }
+  return cx;
+}
+
+function serif_para(x: number, y: number, s: string, sx: number, sy: number, max_w: number, c: RGB, lh?: number, bold = false): number {
+  const lineH = lh ?? 15 * sy + 2;
+  const words = s.split(" ");
+  const lines: string[] = [];
+  let cur = "";
+  for (const wd of words) {
+    const t = (cur + " " + wd).trim();
+    if (serif_w(t, sx) <= max_w) cur = t;
+    else {
+      if (cur) lines.push(cur);
+      cur = wd;
+    }
+  }
+  if (cur) lines.push(cur);
+  for (const ln of lines) {
+    draw_serif(x, y, ln, sx, sy, c, bold);
+    y += lineH;
+  }
+  return y;
+}
+
 function draw_stroke_text(x: number, y: number, s: string, scale: number, c: RGB, bold = false): number {
   s = s.toUpperCase();
   let w: number;
@@ -1133,7 +1198,7 @@ function lead(x: number, y: number, w: number, h: number): void {
   draw_text(tx, y + 8, "1 / LEAD - KUNAR, SOUTH ASIA", 1, RED, true);
   tag(x + w - 78, y + 6, "REPORTED", NAVY);
   let yy = y + 20;
-  yy = mixed_para(tx, yy, "School blast kills 10 pupils", 2, 3, tw, INK, 40, true);
+  yy = serif_para(tx, yy, "School blast kills 10 pupils", 3, 4, tw, INK, 50, true);
   yy += 10;
   yy = mixed_para(tx, yy, "Blast by a school in Kunar; 110 hurt, mostly children.", 2, 2, tw, GREY, 32);
   yy += 10;
@@ -1149,7 +1214,7 @@ function secondary(x: number, y: number, w: number, scene: (x: number, y: number
   draw_text(x + 8, y + 91, `${num} / ${place} / ${field}`, 1, WHITE, true);
   tag(x + w - 78, y + 89, tag_s, tag_c);
   let yy = y + 108;
-  yy = mixed_para(x + 8, yy, headline, 1, 2, w - 16, INK, 26, true);
+  yy = serif_para(x + 8, yy, headline, 2, 3, w - 16, INK, 24, true);
   yy += 5;
   yy = mixed_para(x + 8, yy, body, 1, 1, w - 16, GREY, 17);
 }
@@ -1157,7 +1222,7 @@ function secondary(x: number, y: number, w: number, scene: (x: number, y: number
 function numcell(x: number, y: number, v: string, label: string, story: string, accent: RGB): void {
   border(x, y, 330, 96, LGREY, 2);
   rect(x, y, 6, 96, accent);
-  draw_mixed(x + 16, y + 8, v, 3, 4, accent, true);
+  draw_serif(x + 16, y + 8, v, 6, 6, accent, true);
   draw_text(x + 16, y + 60, label, 1, INK, true);
   mixed_para(x + 16, y + 74, story, 1, 1, 300, GREY, 17);
 }
@@ -1169,9 +1234,9 @@ function build(): void {
   const counts = "40 STORIES / 10 REGIONS / 17 FIELDS";
   draw_text(W - 14 - text_w(counts, 1), 10, counts, 1, INK, true);
   hline(4, 24, W - 8, INK, 2);
-  // masthead: the paper's name, big and smooth (vector face, not blocky bitmap)
+  // masthead: the paper's name, big bold serif (like the top news-29 entry)
   const mast = "THE WORLD TODAY";
-  draw_mixed(Math.floor((W - mixed_w(mast, 5)) / 2), 30, mast, 5, 6, INK, true);
+  draw_serif(Math.floor((W - serif_w(mast, 9)) / 2), 30, mast, 9, 9, INK, true);
   // subhead: the three leads, red (bitmap face: clean at this small size)
   const sub = "Kunar school blast kills 10, Russia claims 1,246 drones down, Taiwan votes.";
   draw_text_xy(Math.floor((W - text_w_xy(sub, 2)) / 2), 112, sub, 2, 2, RED, true);
