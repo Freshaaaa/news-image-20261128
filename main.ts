@@ -540,7 +540,9 @@ function draw_serif(x: number, y: number, s: string, sx: number, sy: number, c: 
   for (const ch of s) {
     const strokes = STROKE[ch] ?? [];
     for (const stroke of strokes) {
-      const pts = stroke.map(([px_, py_]) => [cx + px_ * sx, y + py_ * sy] as [number, number]);
+      // round the points like draw_smooth does: px() ignores fractional
+      // indices, so unrounded points draw nothing and leave ghost dots.
+      const pts = stroke.map(([px_, py_]) => [Math.round(cx + px_ * sx), Math.round(y + py_ * sy)] as [number, number]);
       for (let i = 0; i + 1 < pts.length; i++) {
         const dx = stroke[i + 1][0] - stroke[i][0];
         const dy = stroke[i + 1][1] - stroke[i][1];
@@ -1050,10 +1052,11 @@ function scene_quake(x: number, y: number, w: number, h: number): void {
   rect(x, y + h - 8, w, 8, SAND);
 }
 
-function tag(x: number, y: number, s: string, c: RGB): number {
-  const w = text_w(s, 1) + 10;
-  rect(x, y, w, 12, c);
-  draw_text(x + 5, y + 2, s, 1, WHITE, true);
+function tag(right: number, y: number, s: string, c: RGB): number {
+  const w = serif_w(s, 1.5) + 12;
+  const x = right - w;
+  rect(x, y, w, 14, c);
+  draw_serif(x + 6, y + 2, s, 1.5, 1.5, WHITE, false);
   return w;
 }
 
@@ -1195,58 +1198,58 @@ function lead(x: number, y: number, w: number, h: number): void {
   scene_kunar(x + 2, y + 2, 340, h - 4);
   const tx = x + 356;
   const tw = w - 356 - 14;
-  draw_text(tx, y + 8, "1 / LEAD - KUNAR, SOUTH ASIA", 1, RED, true);
-  tag(x + w - 78, y + 6, "REPORTED", NAVY);
-  let yy = y + 20;
+  draw_serif(tx, y + 8, "1 / LEAD - KUNAR, SOUTH ASIA", 1.5, 1.5, RED, false);
+  tag(x + w - 4, y + 6, "REPORTED", NAVY);
+  let yy = y + 22;
   yy = serif_para(tx, yy, "School blast kills 10 pupils", 3, 4, tw, INK, 50, true);
   yy += 10;
-  yy = mixed_para(tx, yy, "Blast by a school in Kunar; 110 hurt, mostly children.", 2, 2, tw, GREY, 32);
+  yy = serif_para(tx, yy, "Blast by a school in Kunar; 110 hurt, mostly children. Toll reports differ: 7 to 10 killed.", 2, 2, tw, GREY, 32, false);
   yy += 10;
-  draw_text(tx, yy, "WHY IT MATTERS", 1, RED, true);
-  yy += 9;
-  yy = mixed_para(tx, yy, "Mining explosives stored beside a school.", 1, 1, tw, INK, 9, true);
+  draw_serif(tx, yy, "WHY IT MATTERS", 1.5, 1.5, RED, false);
+  yy += 12;
+  yy = serif_para(tx, yy, "Mining explosives stored beside a school.", 2, 2, tw, INK, 32, false);
 }
 
 function secondary(x: number, y: number, w: number, scene: (x: number, y: number, w: number, h: number) => void, num: number, place: string, field: string, headline: string, body: string, tag_s: string, tag_c: RGB): void {
   border(x, y, w, 172, LGREY, 2);
   scene(x + 2, y + 2, w - 4, 84);
   rect(x, y + 86, w, 16, NAVY);
-  draw_text(x + 8, y + 91, `${num} / ${place} / ${field}`, 1, WHITE, true);
-  tag(x + w - 78, y + 89, tag_s, tag_c);
-  let yy = y + 108;
+  draw_serif(x + 8, y + 91, `${num} / ${place} / ${field}`, 1.5, 1.5, WHITE, false);
+  tag(x + w - 4, y + 88, tag_s, tag_c);
+  let yy = y + 112;
   yy = serif_para(x + 8, yy, headline, 2, 3, w - 16, INK, 24, true);
   yy += 5;
-  yy = mixed_para(x + 8, yy, body, 1, 1, w - 16, GREY, 17);
+  yy = serif_para(x + 8, yy, body, 1.5, 1.5, w - 16, GREY, 25, false);
 }
 
 function numcell(x: number, y: number, v: string, label: string, story: string, accent: RGB): void {
   border(x, y, 330, 96, LGREY, 2);
   rect(x, y, 6, 96, accent);
   draw_serif(x + 16, y + 8, v, 6, 6, accent, true);
-  draw_text(x + 16, y + 60, label, 1, INK, true);
-  mixed_para(x + 16, y + 74, story, 1, 1, 300, GREY, 17);
+  draw_serif(x + 16, y + 56, label, 1.5, 1.5, INK, false);
+  serif_para(x + 16, y + 72, story, 1.5, 1.5, 300, GREY, 25, false);
 }
 
 function build(): void {
   border(0, 0, W, H, RED, 3);
   // top bar: the date + the counts
-  draw_text(14, 10, "SATURDAY 28 NOVEMBER 2026", 1, INK, true);
+  draw_serif(14, 10, "SATURDAY 28 NOVEMBER 2026", 1.5, 1.5, INK, false);
   const counts = "40 STORIES / 10 REGIONS / 17 FIELDS";
-  draw_text(W - 14 - text_w(counts, 1), 10, counts, 1, INK, true);
+  draw_serif(W - 14 - serif_w(counts, 1.5), 10, counts, 1.5, 1.5, INK, false);
   hline(4, 24, W - 8, INK, 2);
   // masthead: the paper's name, big bold serif (like the top news-29 entry)
   const mast = "THE WORLD TODAY";
   draw_serif(Math.floor((W - serif_w(mast, 9)) / 2), 30, mast, 9, 9, INK, true);
-  // subhead: the three leads, red (bitmap face: clean at this small size)
+  // subhead: the three leads, red
   const sub = "Kunar school blast kills 10, Russia claims 1,246 drones down, Taiwan votes.";
-  draw_text_xy(Math.floor((W - text_w_xy(sub, 2)) / 2), 112, sub, 2, 2, RED, true);
+  draw_serif(Math.floor((W - serif_w(sub, 2)) / 2), 112, sub, 2, 2, RED, false);
   // lead story
   lead(12, 134, 1000, 202);
   // two secondaries
-  secondary(12, 344, 496, scene_drones, 2, "KYIV-MOSCOW", "E EUROPE", "Russia: 1,246 drones down", "Record haul claimed; Kyiv offers Black Sea truce. Moscow says all 1,246 downed overnight.", "CLAIM", DRED);
-  secondary(516, 344, 496, scene_taiwan, 3, "TAIPEI", "E ASIA", "Taiwan votes, China sends jets", "Elections in 22 cities; nuclear referendum too. China sends 33 warplanes, 8 warships.", "REPORTED", NAVY);
+  secondary(12, 344, 496, scene_drones, 2, "KYIV-MOSCOW", "E EUROPE", "Russia: 1,246 drones down", "Record haul claimed; Kyiv offers Black Sea truce.", "CLAIM", DRED);
+  secondary(516, 344, 496, scene_taiwan, 3, "TAIPEI", "E ASIA", "Taiwan votes, China sends jets", "Elections in 22 cities; nuclear referendum too.", "REPORTED", NAVY);
   // six numbers
-  draw_text(12, 524, "THE DAY IN SIX NUMBERS", 2, INK, true);
+  draw_serif(12, 524, "THE DAY IN SIX NUMBERS", 2, 2, INK, true);
   hline(12, 542, 1000, INK, 2);
   const nums: [string, string, string, RGB][] = [
     ["10", "PUPILS KILLED IN KUNAR", "Mining depot blast kills 10.", RED],
@@ -1261,16 +1264,16 @@ function build(): void {
     numcell(12 + (i % 3) * 338, 548 + Math.floor(i / 3) * 104, v, lab, st, ac);
   }
   // the rest of the day: 34 more stories, flat numbered list
-  draw_text(12, 756, "THE REST OF THE DAY - 34 MORE STORIES", 2, INK, true);
+  draw_serif(12, 756, "THE REST OF THE DAY - 34 MORE STORIES", 2, 2, INK, true);
   hline(12, 774, 1000, INK, 2);
   const rest: [number, string, string][] = [
-    [4, "GULF OF OMAN", "US DISABLES SHIP IN GULF"],
+    [4, "GULF OF OMAN", "US DISABLES SHIP"],
     [5, "RIYADH", "MISSILE AT RIYADH STOPPED"],
-    [6, "GAZA CITY", "2 MSF STAFF KILLED IN GAZA"],
+    [6, "GAZA CITY", "2 MSF STAFF KILLED"],
     [7, "VICTORIA", "LABOR OUT AFTER 12 YEARS"],
     [8, "MADRID", "SPAIN VOTES SUNDAY"],
     [11, "MAGWAY", "MYANMAR WEDDING STRIKE"],
-    [12, "US EAST COAST", "STORM CUTS POWER TO 400K"],
+    [12, "US EAST COAST", "STORM CUTS POWER"],
     [14, "KUWAIT", "SUMMONS IRAN ENVOY"],
     [15, "TAIPEI", "KMT HOLDS TAIPEI"],
     [16, "TALLINN", "ESTONIA SHUTS BORDER"],
@@ -1303,17 +1306,18 @@ function build(): void {
     const [n, place, head] = rest[i];
     const col = Math.floor(i / 12);
     const row = i % 12;
-    draw_text(12 + col * 338, 780 + row * 14, `${n} ${place} - ${head}`, 1, INK, true);
+    draw_serif(12 + col * 338, 780 + row * 14, `${n} ${place} - ${head}`, 1.5, 1.5, INK, false);
   }
   // DATE CHECK
-  const dy = 954;
-  border(12, dy, 1000, 50, RED, 3);
-  draw_text(20, dy + 6, "DATE CHECK", 2, RED, true);
-  draw_text(20, dy + 24, "EVERY STORY HERE IS DATED SATURDAY 28 NOVEMBER 2026.", 1, INK, true);
-  draw_text(20, dy + 33, "LEFT OUT: KUWAIT STRIKE (27 NOV) / BLACK FRIDAY (27 NOV) / HAMAS REPLY (27 NOV).", 1, INK, true);
-  draw_text(20, dy + 42, "HOW SURE: REPORTED = ONE OUTLET / CLAIM = ONE SIDE / FORECAST = SCHEDULED TODAY", 1, RED, true);
+  const dy = 948;
+  border(12, dy, 1000, 52, RED, 3);
+  draw_serif(20, dy + 2, "DATE CHECK", 2, 2, RED, true);
+  draw_serif(20, dy + 18, "EVERY STORY HERE IS DATED SATURDAY 28 NOVEMBER 2026.", 1.5, 1.5, INK, false);
+  draw_serif(20, dy + 29, "LEFT OUT: KUWAIT STRIKE (27 NOV) / BLACK FRIDAY (27 NOV) / HAMAS REPLY (27 NOV).", 1.5, 1.5, INK, false);
+  draw_serif(20, dy + 40, "HOW SURE: REPORTED = ONE OUTLET / CLAIM = ONE SIDE / FORECAST = SCHEDULED TODAY", 1.5, 1.5, RED, false);
   // footer
-  center_text(1008, "SOURCES: REUTERS / AP / AFP / XINHUA / BBC - 28 NOV 2026 / SCENES ARE DRAWN ILLUSTRATIONS, NOT PHOTOGRAPHS.", 1, GREY);
+  const foot = "SOURCES: REUTERS / AP / AFP / XINHUA / BBC - 28 NOV 2026 / SCENES ARE DRAWN ILLUSTRATIONS, NOT PHOTOGRAPHS.";
+  draw_serif(Math.floor((W - serif_w(foot, 1.5)) / 2), 1008, foot, 1.5, 1.5, GREY, false);
 }
 
 function main(): void {

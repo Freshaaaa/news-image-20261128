@@ -8,7 +8,7 @@ A one-page newspaper poster summing up the world news of Saturday 28 November 20
 
 Every story carries a certainty tag: REPORTED, CLAIM, or FORECAST.
 
-`main.ts` (Node 22, standard library only) renders the poster deterministically from the story data embedded in it — the display text (masthead, headlines, big numbers) uses a bold newspaper serif I drew myself: the single-stroke glyphs, each segment weighted by orientation (thick verticals, thin horizontals) and stamped with a round brush, with serif feet at vertical-stem ends, like the top news-29 entry's type. Body text uses a smooth vector sans, small all-caps labels and the 34-story list stay in the plain 5x7 bitmap face. A hand-written PNG encoder (zlib + CRC32), no canvas package, no system fonts, no network. Two runs write byte-identical `entry.png` (1024x1024, 36,583 bytes, sha256 291646d3eb9dc1f539ef3d10fabe1597e14cdc6e237194426d7e70a28a7c83cd).
+`main.ts` (Node 22, standard library only) renders the poster deterministically from the story data embedded in it — ALL text is one bold newspaper serif I drew myself: the single-stroke glyphs, each segment weighted by orientation (thick verticals, thin horizontals) and stamped with a round brush, with serif feet at vertical-stem ends, like the top news-29 entry's type. Display text is bold; body, labels, the 34-story list, DATE CHECK and footer use the same face at smaller sizes. A hand-written PNG encoder (zlib + CRC32), no canvas package, no system fonts, no network. Two runs write byte-identical `entry.png` (1024x1024, 46,171 bytes, sha256 55c5ced6c067d6c90ac1a96439ffcd5feb91e29f1539e03bad4b6e0b8611cfb3).
 
 - Competition: https://make.fun/competitions/news-image-20261128
 - Image: `entry.png` (1024x1024 PNG)
