@@ -297,6 +297,33 @@ const STROKE: Record<string, number[][][]> = {
   "#": [[[1, 0], [1, 6]], [[3, 0], [3, 6]], [[0, 2], [4, 2]], [[0, 4], [4, 4]]],
   "@": [[[4, 2], [3, 1], [1, 1], [0, 2], [0, 4], [1, 5], [3, 5], [4, 4], [3, 3], [2, 3]]],
   _: [[[0, 6], [4, 6]]],
+  // lowercase: x-height y 2..6, ascenders to 0, descenders to 8
+  a: [[[1, 2], [3, 2], [4, 3], [4, 6], [1, 6], [0, 5], [0, 3], [1, 2]], [[4, 2], [4, 6]]],
+  b: [[[0, 0], [0, 6]], [[0, 4], [3, 4], [4, 5], [3, 6], [0, 6]]],
+  c: [[[4, 3], [3, 2], [1, 2], [0, 3], [0, 5], [1, 6], [3, 6], [4, 5]]],
+  d: [[[4, 0], [4, 6]], [[4, 4], [1, 4], [0, 5], [1, 6], [3, 6], [4, 5]]],
+  e: [[[4, 5], [3, 6], [1, 6], [0, 5], [0, 3], [1, 2], [3, 2], [4, 3], [4, 4], [0, 4]]],
+  f: [[[2, 0], [1, 0], [1, 6]], [[0, 2], [3, 2]]],
+  g: [[[1, 2], [3, 2], [4, 3], [4, 6], [1, 6], [0, 5], [0, 3], [1, 2]], [[4, 6], [4, 8], [2, 8], [1, 7]]],
+  h: [[[0, 0], [0, 6]], [[0, 3], [3, 3], [4, 4], [4, 6]]],
+  i: [[[2, 2], [2, 6]], [[2, 0], [2, 0]]],
+  j: [[[3, 2], [3, 7], [2, 8], [1, 8], [0, 7]], [[3, 0], [3, 0]]],
+  k: [[[0, 0], [0, 6]], [[4, 2], [0, 4]], [[1, 4], [4, 6]]],
+  l: [[[2, 0], [2, 6]]],
+  m: [[[0, 6], [0, 2], [1, 2], [2, 3], [2, 6]], [[2, 3], [3, 2], [4, 3], [4, 6]]],
+  n: [[[0, 6], [0, 2], [3, 2], [4, 3], [4, 6]]],
+  o: [[[1, 2], [3, 2], [4, 3], [4, 5], [3, 6], [1, 6], [0, 5], [0, 3], [1, 2]]],
+  p: [[[0, 2], [0, 8]], [[0, 4], [3, 4], [4, 5], [3, 6], [0, 6]]],
+  q: [[[4, 2], [4, 8]], [[4, 4], [1, 4], [0, 5], [1, 6], [3, 6], [4, 5]]],
+  r: [[[0, 6], [0, 2]], [[0, 3], [2, 3], [3, 4], [4, 5]]],
+  s: [[[4, 2], [3, 2], [1, 2], [0, 3], [0, 4], [1, 4], [3, 4], [4, 5], [3, 6], [1, 6], [0, 6]]],
+  t: [[[2, 1], [2, 6]], [[0, 3], [4, 3]]],
+  u: [[[0, 2], [0, 5], [1, 6], [3, 6], [4, 5], [4, 2]]],
+  v: [[[0, 2], [2, 6], [4, 2]]],
+  w: [[[0, 2], [1, 6], [2, 4], [3, 6], [4, 2]]],
+  x: [[[0, 2], [4, 6]], [[4, 2], [0, 6]]],
+  y: [[[0, 2], [2, 5], [4, 2]], [[2, 5], [2, 8], [1, 8], [0, 7]]],
+  z: [[[0, 2], [4, 2], [0, 6], [4, 6]]],
   " ": [],
 };
 
@@ -340,6 +367,62 @@ function draw_stroke_text(x: number, y: number, s: string, scale: number, c: RGB
     cx += 6 * scale;
   }
   return cx;
+}
+
+// ---- mixed-case text: same stroke glyphs + lowercase, separate x/y scale ----
+// The winner's masthead is a tall condensed mixed-case serif; the stroke font
+// is wide (advance 6 units per 7-unit cap height), so a big one-line date
+// only fits with a narrow x scale and a tall y scale.
+function mixed_w(s: string, sx: number): number {
+  return s.length * 6 * sx - sx;
+}
+
+function draw_mixed(x: number, y: number, s: string, sx: number, sy: number, c: RGB, bold = false): number {
+  let w: number;
+  if (sy === 1) w = bold ? 2 : 1;
+  else w = (sy <= 3 ? 2 : 3) + (bold ? 1 : 0);
+  let cx = x;
+  for (const ch of s) {
+    const strokes = STROKE[ch] ?? [];
+    for (const stroke of strokes) {
+      const pts = stroke.map(([px_, py_]) => [Math.round(cx + px_ * sx), Math.round(y + py_ * sy)] as [number, number]);
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const seg_w = pts[i][0] === pts[i + 1][0] ? w + 1 : w;
+        thick_line(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], c, seg_w);
+        if (pts[i][0] === pts[i + 1][0] && sy >= 2) {
+          const foot = Math.floor(sy / 2) + 1;
+          const ft = sy <= 3 ? 1 : 2;
+          for (const fy of [pts[i][1], pts[i + 1][1]]) {
+            thick_line(pts[i][0] - foot, fy, pts[i][0] + foot, fy, c, ft);
+          }
+        }
+      }
+      if (pts.length === 1) rect(pts[0][0], pts[0][1], w, w, c);
+    }
+    cx += 6 * sx;
+  }
+  return cx;
+}
+
+function mixed_para(x: number, y: number, s: string, sx: number, sy: number, max_w: number, c: RGB, lh?: number, bold = false): number {
+  const lineH = lh ?? 9 * sy + 2;
+  const words = s.split(" ");
+  const lines: string[] = [];
+  let cur = "";
+  for (const wd of words) {
+    const t = (cur + " " + wd).trim();
+    if (mixed_w(t, sx) <= max_w) cur = t;
+    else {
+      if (cur) lines.push(cur);
+      cur = wd;
+    }
+  }
+  if (cur) lines.push(cur);
+  for (const ln of lines) {
+    draw_mixed(x, y, ln, sx, sy, c, bold);
+    y += lineH;
+  }
+  return y;
 }
 
 function stroke_para(x: number, y: number, s: string, scale: number, max_w: number, c: RGB, lh?: number, bold = false): number {
@@ -422,99 +505,306 @@ function png_bytes(): Buffer {
 
 // ---- flat-vector scenes (heroes) ----
 function scene_kunar(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
   rect(x, y, w, h, [232, 222, 200]);
   // grey smoke puffs behind the blast
-  for (const [sx, sy, sr] of [[252, 18, 12], [262, 10, 9], [240, 26, 8]] as [number, number, number][]) {
-    circle(x + sx, y + sy, sr, [150, 148, 142]);
-  }
+  circle(x + q(w * 0.8), y + q(h * 0.2), q(w * 0.045), [150, 148, 142]);
+  circle(x + q(w * 0.86), y + q(h * 0.1), q(w * 0.032), [150, 148, 142]);
+  circle(x + q(w * 0.72), y + q(h * 0.28), q(w * 0.028), [150, 148, 142]);
   // school: white walls, red roof, navy door and windows
-  poly([[x + 14, y + 34], [x + 84, y + 34], [x + 96, y + 46], [x + 2, y + 46]], RED);
-  rect(x + 8, y + 46, 84, 30, WHITE);
-  border(x + 8, y + 46, 84, 30, NAVY, 2);
-  rect(x + 42, y + 60, 14, 16, NAVY);
-  rect(x + 16, y + 52, 12, 10, NAVY);
-  rect(x + 72, y + 52, 12, 10, NAVY);
+  const sx = x + q(w * 0.04);
+  const sy = y + q(h * 0.42);
+  const sw = q(w * 0.34);
+  const sh = q(h * 0.38);
+  poly([[sx, sy], [sx + sw, sy], [sx + sw + q(w * 0.02), sy + q(h * 0.12)], [sx - q(w * 0.02), sy + q(h * 0.12)]], RED);
+  rect(sx, sy + q(h * 0.12), sw, sh, WHITE);
+  border(sx, sy + q(h * 0.12), sw, sh, NAVY, 2);
+  rect(sx + q(sw * 0.44), sy + q(h * 0.26), q(sw * 0.16), q(sh * 0.55), NAVY);
+  rect(sx + q(sw * 0.1), sy + q(h * 0.18), q(sw * 0.14), q(sh * 0.3), NAVY);
+  rect(sx + q(sw * 0.76), sy + q(h * 0.18), q(sw * 0.14), q(sh * 0.3), NAVY);
   // explosion burst beside the school
-  const bx = x + 150;
-  const by = y + 34;
+  const bx = x + q(w * 0.66);
+  const by = y + q(h * 0.4);
+  const Rr = q(h * 0.34);
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI) / 6;
-    const r1 = i % 2 === 0 ? 26 : 14;
+    const r1 = i % 2 === 0 ? Rr : q(Rr * 0.55);
     poly(
       [
         [bx, by],
-        [bx + Math.round(Math.cos(a - 0.22) * r1), by + Math.round(Math.sin(a - 0.22) * r1)],
-        [bx + Math.round(Math.cos(a + 0.22) * r1), by + Math.round(Math.sin(a + 0.22) * r1)],
+        [bx + q(Math.cos(a - 0.22) * r1), by + q(Math.sin(a - 0.22) * r1)],
+        [bx + q(Math.cos(a + 0.22) * r1), by + q(Math.sin(a + 0.22) * r1)],
       ],
       ORANGE
     );
   }
-  circle(bx, by, 10, YELLOW);
-  circle(bx, by, 5, WHITE);
-  // cracked wall + rubble
-  line(x + 100, y + 46, x + 112, y + 58, INK);
-  line(x + 112, y + 58, x + 104, y + 68, INK);
-  for (const rx of [x + 120, x + 190, x + 250]) {
-    poly([[rx, y + h - 8], [rx + 8, y + h - 18], [rx + 16, y + h - 8]], [120, 112, 98]);
+  circle(bx, by, q(Rr * 0.38), YELLOW);
+  circle(bx, by, q(Rr * 0.19), WHITE);
+  // rubble
+  for (const rx of [0.42, 0.6, 0.86]) {
+    poly([[x + q(w * rx), y + h - 8], [x + q(w * rx) + 8, y + h - 18], [x + q(w * rx) + 16, y + h - 8]], [120, 112, 98]);
   }
   rect(x, y + h - 8, w, 8, SAND);
 }
 
 function scene_drones(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
   rect(x, y, w, h, SKY);
   // stars
-  for (const [sx, sy] of [[20, 10], [70, 22], [150, 8], [230, 16], [290, 10], [45, 30], [120, 26], [200, 8], [260, 28], [100, 12], [180, 30]] as [number, number][]) {
-    px(x + sx, y + sy, WHITE);
-    px(x + sx + 1, y + sy, WHITE);
+  for (const [fx, fy] of [[0.07, 0.12], [0.24, 0.25], [0.48, 0.09], [0.72, 0.18], [0.9, 0.11], [0.15, 0.34], [0.38, 0.3], [0.62, 0.09], [0.82, 0.32], [0.32, 0.14], [0.56, 0.34]] as [number, number][]) {
+    px(x + q(w * fx), y + q(h * fy), WHITE);
+    px(x + q(w * fx) + 1, y + q(h * fy), WHITE);
   }
   // moon
-  circle(x + 272, y + 20, 16, YELLOW);
-  circle(x + 266, y + 16, 4, [230, 180, 40]);
-  circle(x + 278, y + 26, 3, [230, 180, 40]);
+  circle(x + q(w * 0.88), y + q(h * 0.22), q(w * 0.05), YELLOW);
+  circle(x + q(w * 0.85), y + q(h * 0.17), q(w * 0.013), [230, 180, 40]);
+  circle(x + q(w * 0.9), y + q(h * 0.28), q(w * 0.01), [230, 180, 40]);
   // three drone silhouettes (dark ellipse + body + rotor dots)
-  for (const [dx, dy, s] of [[70, 30, 1], [160, 46, 1], [110, 58, 0]] as [number, number, number][]) {
-    const sc = s === 1 ? 1 : 0.7;
-    ellipse(x + dx, y + dy, Math.round(22 * sc), Math.round(6 * sc), [12, 16, 28]);
-    rect(x + dx - Math.round(7 * sc), y + dy - 3, Math.round(14 * sc), 6, [60, 70, 95]);
-    for (const rx of [-20, 20]) {
-      circle(x + dx + Math.round(rx * sc), y + dy - 2, 2, [120, 130, 145]);
-    }
+  for (const [fx, fy, s] of [[0.22, 0.34, 1], [0.5, 0.52, 1], [0.34, 0.64, 0.7]] as [number, number, number][]) {
+    const dx = x + q(w * fx);
+    const dy = y + q(h * fy);
+    ellipse(dx, dy, q(w * 0.07 * s), q(h * 0.07 * s), [12, 16, 28]);
+    rect(dx - q(w * 0.022 * s), dy - 3, q(w * 0.044 * s), 6, [60, 70, 95]);
+    circle(dx - q(w * 0.062 * s), dy - 2, 2, [120, 130, 145]);
+    circle(dx + q(w * 0.062 * s), dy - 2, 2, [120, 130, 145]);
     // dotted trail
-    for (let i = 1; i <= 5; i++) px(x + dx - Math.round((26 + i * 7) * sc), y + dy + 2, LGREY);
+    for (let i = 1; i <= 5; i++) px(dx - q(w * (0.08 + i * 0.022) * s), dy + 2, LGREY);
   }
   // city skyline below
   rect(x, y + h - 22, w, 22, [20, 30, 55]);
-  for (const [bx, bh] of [[10, 12], [50, 18], [95, 10], [140, 16], [200, 12], [250, 18], [295, 10]] as [number, number][]) {
-    rect(x + bx, y + h - 22 - bh, 24, bh, [20, 30, 55]);
+  for (const [fx, fh] of [[0.03, 12], [0.16, 18], [0.3, 10], [0.44, 16], [0.62, 12], [0.78, 18], [0.9, 10]] as [number, number][]) {
+    rect(x + q(w * fx), y + h - 22 - fh, q(w * 0.075), fh, [20, 30, 55]);
   }
-  for (const wx of [16, 56, 101, 146, 206, 256, 301]) {
-    rect(x + wx, y + h - 16, 4, 4, YELLOW);
+  for (const fx of [0.05, 0.18, 0.32, 0.46, 0.64, 0.8, 0.93]) {
+    rect(x + q(w * fx), y + h - 16, 4, 4, YELLOW);
   }
   rect(x, y + h - 8, w, 8, SAND);
 }
 
 function scene_taiwan(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
   rect(x, y, w, h, [214, 226, 235]);
-  circle(x + 282, y + 18, 14, YELLOW);
+  circle(x + q(w * 0.9), y + q(h * 0.2), q(w * 0.045), YELLOW);
   // two warplanes crossing the sky
-  for (const [jx, jy] of [[190, 16], [238, 30]] as [number, number][]) {
-    poly([[x + jx, y + jy], [x + jx + 34, y + jy + 6], [x + jx + 6, y + jy + 10]], [40, 48, 64]);
-    poly([[x + jx + 10, y + jy - 6], [x + jx + 18, y + jy + 6], [x + jx + 12, y + jy + 8]], [40, 48, 64]);
+  for (const [fx, fy] of [[0.58, 0.18], [0.72, 0.34]] as [number, number][]) {
+    const jx = x + q(w * fx);
+    const jy = y + q(h * fy);
+    poly([[jx, jy], [jx + q(w * 0.11), jy + q(h * 0.07)], [jx + q(w * 0.02), jy + q(h * 0.11)]], [40, 48, 64]);
+    poly([[jx + q(w * 0.03), jy - q(h * 0.07)], [jx + q(w * 0.06), jy + q(h * 0.07)], [jx + q(w * 0.04), jy + q(h * 0.09)]], [40, 48, 64]);
   }
   // ballot box with a checked ballot
-  rect(x + 30, y + 34, 76, 40, TEAL);
-  border(x + 30, y + 34, 76, 40, INK, 2);
-  rect(x + 58, y + 28, 20, 12, WHITE);
-  border(x + 58, y + 28, 20, 12, INK, 2);
-  line(x + 62, y + 34, x + 67, y + 38, RED);
-  line(x + 67, y + 38, x + 74, y + 30, RED);
-  rect(x + 48, y + 52, 40, 8, WHITE);
-  draw_text(x + 52, y + 53, "VOTE", 1, INK, true);
-  // flag poles / crowd dots below
-  for (const fx of [150, 190, 230, 270]) {
-    vline(x + fx, y + 52, 22, INK, 2);
-    poly([[x + fx, y + 52], [x + fx + 16, y + 57], [x + fx, y + 62]], RED);
+  const bx = x + q(w * 0.1);
+  const by = y + q(h * 0.38);
+  const bw = q(w * 0.24);
+  const bh = q(h * 0.44);
+  rect(bx, by, bw, bh, TEAL);
+  border(bx, by, bw, bh, INK, 2);
+  rect(bx + q(bw * 0.36), by - q(h * 0.07), q(bw * 0.28), q(h * 0.13), WHITE);
+  border(bx + q(bw * 0.36), by - q(h * 0.07), q(bw * 0.28), q(h * 0.13), INK, 2);
+  line(bx + q(bw * 0.4), by - q(h * 0.02), bx + q(bw * 0.48), by + q(h * 0.03), RED);
+  line(bx + q(bw * 0.48), by + q(h * 0.03), bx + q(bw * 0.6), by - q(h * 0.05), RED);
+  rect(bx + q(bw * 0.24), by + q(bh * 0.55), q(bw * 0.52), q(h * 0.09), WHITE);
+  draw_text(bx + q(bw * 0.28), by + q(bh * 0.56), "VOTE", 1, INK, true);
+  // flag poles below
+  for (const fx of [0.48, 0.6, 0.72, 0.84]) {
+    const fx_ = x + q(w * fx);
+    vline(fx_, y + q(h * 0.58), q(h * 0.24), INK, 2);
+    poly([[fx_, y + q(h * 0.58)], [fx_ + q(w * 0.05), y + q(h * 0.63)], [fx_, y + q(h * 0.68)]], RED);
   }
+  rect(x, y + h - 8, w, 8, SAND);
+}
+
+// ---- flat-vector scenes (mid cards): one drawn scene per card ----
+function scene_ship(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
+  rect(x, y, w, h, [214, 226, 235]);
+  circle(x + q(w * 0.85), y + q(h * 0.18), q(w * 0.04), YELLOW);
+  // cargo ship: navy hull, gold + white + red containers
+  const hy = y + q(h * 0.52);
+  poly([[x + q(w * 0.06), hy], [x + q(w * 0.94), hy], [x + q(w * 0.86), hy + q(h * 0.22)], [x + q(w * 0.14), hy + q(h * 0.22)]], NAVY);
+  rect(x + q(w * 0.14), hy - q(h * 0.22), q(w * 0.18), q(h * 0.22), GOLD);
+  rect(x + q(w * 0.36), hy - q(h * 0.16), q(w * 0.18), q(h * 0.16), WHITE);
+  rect(x + q(w * 0.58), hy - q(h * 0.22), q(w * 0.18), q(h * 0.22), [200, 60, 50]);
+  for (const fx of [0.06, 0.3, 0.54, 0.78]) {
+    poly([[x + q(w * fx), y + h - 8], [x + q(w * fx) + 6, y + h - 13], [x + q(w * fx) + 12, y + h - 8]], [40, 90, 120]);
+  }
+  rect(x, y + h - 6, w, 6, [40, 90, 120]);
+}
+
+function scene_missile(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
+  rect(x, y, w, h, [70, 82, 120]);
+  circle(x + q(w * 0.82), y + q(h * 0.2), q(w * 0.035), [245, 220, 160]);
+  // skyline
+  for (const [fx, fh] of [[0.04, 0.3], [0.2, 0.45], [0.38, 0.26], [0.56, 0.4], [0.74, 0.3], [0.88, 0.36]] as [number, number][]) {
+    rect(x + q(w * fx), y + h - q(h * fh) - 8, q(w * 0.1), q(h * fh), [30, 38, 60]);
+  }
+  // incoming missile with flame trail
+  const mx = x + q(w * 0.3);
+  const my = y + q(h * 0.22);
+  line(mx, my, mx + q(w * 0.1), my + q(h * 0.14), WHITE);
+  line(mx, my, mx + q(w * 0.2), my + q(h * 0.28), [255, 200, 120]);
+  poly([[mx + q(w * 0.02), my], [mx + q(w * 0.06), my - 5], [mx + q(w * 0.05), my + 6]], [220, 60, 40]);
+  // interceptor streak up
+  line(x + q(w * 0.62), y + q(h * 0.85), x + q(w * 0.55), y + q(h * 0.35), YELLOW);
+  circle(x + q(w * 0.55), y + q(h * 0.33), 3, YELLOW);
+  rect(x, y + h - 8, w, 8, SAND);
+}
+
+function scene_msf(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
+  rect(x, y, w, h, [232, 222, 200]);
+  // aid tent: white canvas, red cross
+  const tx = x + q(w * 0.14);
+  const ty = y + q(h * 0.3);
+  const tw = q(w * 0.5);
+  const th = q(h * 0.5);
+  poly([[tx, ty + q(th * 0.4)], [tx + q(tw * 0.5), ty], [tx + tw, ty + q(th * 0.4)]], [200, 60, 50]);
+  rect(tx, ty + q(th * 0.4), tw, q(th * 0.6), WHITE);
+  border(tx, ty + q(th * 0.4), tw, q(th * 0.6), NAVY, 2);
+  rect(tx + q(tw * 0.42), ty + q(th * 0.55), q(tw * 0.16), q(th * 0.3), RED);
+  rect(tx + q(tw * 0.32), ty + q(th * 0.65), q(tw * 0.36), q(th * 0.12), RED);
+  // flag pole with red cross
+  vline(x + q(w * 0.78), y + q(h * 0.18), q(h * 0.5), INK, 2);
+  rect(x + q(w * 0.78), y + q(h * 0.18), q(w * 0.12), q(h * 0.16), WHITE);
+  border(x + q(w * 0.78), y + q(h * 0.18), q(w * 0.12), q(h * 0.16), RED, 1);
+  rect(x, y + h - 8, w, 8, SAND);
+}
+
+function scene_parliament(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
+  rect(x, y, w, h, [238, 231, 214]);
+  // dome + columns + steps
+  const cx = x + q(w * 0.5);
+  const by = y + h - 10;
+  circle(cx, y + q(h * 0.34), q(w * 0.09), TEAL);
+  rect(cx - q(w * 0.09), y + q(h * 0.34), q(w * 0.18), q(h * 0.08), TEAL);
+  rect(x + q(w * 0.16), y + q(h * 0.42), q(w * 0.68), q(h * 0.32), [210, 195, 165]);
+  border(x + q(w * 0.16), y + q(h * 0.42), q(w * 0.68), q(h * 0.32), INK, 2);
+  for (const fx of [0.24, 0.38, 0.52, 0.66]) {
+    rect(x + q(w * fx), y + q(h * 0.46), q(w * 0.03), q(h * 0.24), WHITE);
+  }
+  rect(x + q(w * 0.12), by - 4, q(w * 0.76), 4, INK);
+  rect(x, y + h - 8, w, 8, SAND);
+}
+
+function scene_ballot(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
+  rect(x, y, w, h, [214, 226, 235]);
+  // ballot box, big
+  const bx = x + q(w * 0.3);
+  const by = y + q(h * 0.3);
+  const bw = q(w * 0.4);
+  const bh = q(h * 0.5);
+  rect(bx, by, bw, bh, NAVY2);
+  border(bx, by, bw, bh, INK, 2);
+  rect(bx + q(bw * 0.3), by - q(h * 0.12), q(bw * 0.4), q(h * 0.14), WHITE);
+  border(bx + q(bw * 0.3), by - q(h * 0.12), q(bw * 0.4), q(h * 0.14), INK, 2);
+  line(bx + q(bw * 0.36), by - q(h * 0.04), bx + q(bw * 0.46), by + q(h * 0.04), RED);
+  line(bx + q(bw * 0.46), by + q(h * 0.04), bx + q(bw * 0.6), by - q(h * 0.08), RED);
+  rect(bx + q(bw * 0.2), by + q(bh * 0.6), q(bw * 0.6), q(h * 0.1), WHITE);
+  // flags on both sides
+  for (const fx of [0.06, 0.84]) {
+    const fx_ = x + q(w * fx);
+    vline(fx_, y + q(h * 0.2), q(h * 0.6), INK, 2);
+    poly([[fx_, y + q(h * 0.2)], [fx_ + q(w * 0.09), y + q(h * 0.27)], [fx_, y + q(h * 0.34)]], RED);
+  }
+  rect(x, y + h - 8, w, 8, SAND);
+}
+
+function scene_reichstag(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
+  rect(x, y, w, h, [238, 231, 214]);
+  // glass dome + long facade
+  const cx = x + q(w * 0.5);
+  circle(cx, y + q(h * 0.42), q(w * 0.1), [120, 170, 200]);
+  rect(cx - q(w * 0.1), y + q(h * 0.42), q(w * 0.2), q(h * 0.06), [120, 170, 200]);
+  rect(x + q(w * 0.08), y + q(h * 0.48), q(w * 0.84), q(h * 0.28), [200, 185, 150]);
+  border(x + q(w * 0.08), y + q(h * 0.48), q(w * 0.84), q(h * 0.28), INK, 2);
+  for (const fx of [0.16, 0.3, 0.44, 0.58, 0.72, 0.84]) {
+    rect(x + q(w * fx), y + q(h * 0.52), q(w * 0.03), q(h * 0.2), WHITE);
+  }
+  // euro coin
+  circle(x + q(w * 0.88), y + q(h * 0.2), q(w * 0.05), GOLD);
+  draw_text(x + q(w * 0.88) - 3, y + q(h * 0.2) - 3, "E", 1, INK, true);
+  rect(x, y + h - 8, w, 8, SAND);
+}
+
+function scene_scales(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
+  rect(x, y, w, h, [238, 231, 214]);
+  const cx = x + q(w * 0.5);
+  const top = y + q(h * 0.14);
+  const bot = y + q(h * 0.82);
+  rect(cx - 1, top, 2, bot - top, INK);
+  rect(x + q(w * 0.28), top, q(w * 0.44), 3, INK);
+  poly([[cx - q(w * 0.2), top + 4], [cx - q(w * 0.13), top + 4], [cx - q(w * 0.165), top + q(h * 0.3)]], GOLD);
+  poly([[cx + q(w * 0.13), top + 4], [cx + q(w * 0.2), top + 4], [cx + q(w * 0.165), top + q(h * 0.3)]], GOLD);
+  rect(cx - q(w * 0.14), bot - 4, q(w * 0.28), 4, INK);
+  rect(x, y + h - 8, w, 8, SAND);
+}
+
+function scene_pagoda(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
+  rect(x, y, w, h, [245, 225, 190]);
+  circle(x + q(w * 0.8), y + q(h * 0.2), q(w * 0.045), [240, 120, 40]);
+  // three-tier pagoda
+  const cx = x + q(w * 0.42);
+  for (let i = 0; i < 3; i++) {
+    const tw = q(w * (0.34 - i * 0.07));
+    const ty = y + q(h * (0.28 + i * 0.18));
+    rect(cx - q(tw / 2), ty, tw, q(h * 0.1), [150, 40, 30]);
+    poly([[cx - q(tw / 2) - 6, ty], [cx + q(tw / 2) + 6, ty], [cx + q(tw / 2), ty + q(h * 0.06)], [cx - q(tw / 2), ty + q(h * 0.06)]], [120, 30, 25]);
+  }
+  rect(cx - 3, y + q(h * 0.2), 6, q(h * 0.1), GOLD);
+  rect(x, y + h - 8, w, 8, SAND);
+}
+
+function scene_storm(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
+  rect(x, y, w, h, [70, 82, 110]);
+  // house
+  const hx = x + q(w * 0.12);
+  const hy = y + q(h * 0.42);
+  poly([[hx, hy], [hx + q(w * 0.2), hy - q(h * 0.18)], [hx + q(w * 0.4), hy]], RED);
+  rect(hx + q(w * 0.04), hy, q(w * 0.32), q(h * 0.34), WHITE);
+  rect(hx + q(w * 0.16), hy + q(h * 0.16), q(w * 0.08), q(h * 0.18), NAVY);
+  // storm cloud + lightning
+  ellipse(x + q(w * 0.68), y + q(h * 0.26), q(w * 0.16), q(h * 0.14), [40, 48, 64]);
+  ellipse(x + q(w * 0.56), y + q(h * 0.32), q(w * 0.1), q(h * 0.1), [40, 48, 64]);
+  ellipse(x + q(w * 0.8), y + q(h * 0.32), q(w * 0.1), q(h * 0.1), [40, 48, 64]);
+  poly([[x + q(w * 0.68), y + q(h * 0.34)], [x + q(w * 0.6), y + q(h * 0.56)], [x + q(w * 0.66), y + q(h * 0.56)], [x + q(w * 0.62), y + q(h * 0.72)], [x + q(w * 0.74), y + q(h * 0.46)], [x + q(w * 0.68), y + q(h * 0.46)]], YELLOW);
+  // rain
+  for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+    line(x + q(w * fx), y + q(h * 0.6), x + q(w * fx) - 3, y + q(h * 0.75), [150, 180, 210]);
+  }
+  rect(x, y + h - 8, w, 8, SAND);
+}
+
+function scene_quake(x: number, y: number, w: number, h: number): void {
+  const q = (v: number) => Math.round(v);
+  rect(x, y, w, h, [238, 231, 214]);
+  // cracked tower
+  const bx = x + q(w * 0.3);
+  const by = y + q(h * 0.14);
+  const bw = q(w * 0.34);
+  const bh = q(h * 0.62);
+  rect(bx, by, bw, bh, [180, 170, 150]);
+  border(bx, by, bw, bh, INK, 2);
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      rect(bx + q(bw * (0.14 + c * 0.28)), by + q(bh * (0.12 + r * 0.26)), q(bw * 0.12), q(bh * 0.1), [90, 100, 120]);
+    }
+  }
+  // zigzag crack
+  const cx0 = bx + q(bw * 0.5);
+  line(cx0, by, cx0 - 6, by + q(bh * 0.3), INK);
+  line(cx0 - 6, by + q(bh * 0.3), cx0 + 6, by + q(bh * 0.55), INK);
+  line(cx0 + 6, by + q(bh * 0.55), cx0 - 4, by + bh, INK);
+  // dust + rubble
+  circle(x + q(w * 0.78), y + q(h * 0.3), q(w * 0.05), [200, 195, 185]);
+  circle(x + q(w * 0.86), y + q(h * 0.42), q(w * 0.035), [200, 195, 185]);
+  poly([[x + q(w * 0.72), y + h - 8], [x + q(w * 0.72) + 10, y + h - 20], [x + q(w * 0.72) + 20, y + h - 8]], [120, 112, 98]);
   rect(x, y + h - 8, w, 8, SAND);
 }
 
@@ -525,20 +815,22 @@ function tag(x: number, y: number, s: string, c: RGB): number {
   return w;
 }
 
+const HERO_H = 236;
+
 function hero(x: number, y: number, w: number, scene: (x: number, y: number, w: number, h: number) => void, num: number, place: string, field: string, headline: string, body: string, why: string, tag_s: string, tag_c: RGB): void {
-  border(x, y, w, 220, LGREY, 2);
-  scene(x + 2, y + 2, w - 4, 80);
-  rect(x, y + 82, w, 18, NAVY);
-  draw_text(x + 8, y + 87, `${num}  •  ${place}  •  ${field}`, 1, WHITE, true);
-  let yy = y + 106;
-  yy = stroke_para(x + 8, yy, headline, 3, w - 16, INK, 24, true);
+  border(x, y, w, HERO_H, LGREY, 2);
+  scene(x + 2, y + 2, w - 4, 88);
+  rect(x, y + 88, w, 16, NAVY);
+  draw_text(x + 8, y + 93, `${num} / ${place} / ${field}`, 1, WHITE, true);
+  let yy = y + 108;
+  yy = mixed_para(x + 8, yy, headline, 2, 3, w - 16, INK, 28, true);
   yy += 2;
-  yy = para(x + 8, yy, body, 2, w - 16, GREY, 18, true);
-  yy += 4;
+  yy = mixed_para(x + 8, yy, body, 1.5, 2, w - 16, GREY, 18);
+  yy += 3;
   draw_text(x + 8, yy, "WHY IT MATTERS", 1, RED, true);
-  yy += 10;
-  yy = para(x + 8, yy, why, 1, w - 16, INK, 10, true);
-  tag(x + w - 78, y + 85, tag_s, tag_c);
+  yy += 9;
+  yy = mixed_para(x + 8, yy, why, 1, 1, w - 16, INK, 9, true);
+  tag(x + w - 78, y + 91, tag_s, tag_c);
 }
 
 function icon_draw(x: number, y: number, s: number, field: string, c: RGB): void {
@@ -637,65 +929,46 @@ function icon_draw(x: number, y: number, s: number, field: string, c: RGB): void
   }
 }
 
-function card(x: number, y: number, w: number, h: number, num: number, place: string, field: string, headline: string, body: string, tag_s: string, tag_c: RGB, icon_c: RGB): void {
-  border(x, y, w, h, LGREY, 2);
-  rect(x, y, w, 16, icon_c);
-  draw_text(x + 6, y + 4, `${num}  •  ${place}  •  ${field}`, 1, WHITE, true);
-  let yy = y + 20;
-  icon_draw(x + w - 48, y + 20, 40, field, icon_c);
-  yy = para(x + 6, yy, headline, 2, w - 68, INK, 18, true);
+const CARD_H = 150;
+
+function card(x: number, y: number, w: number, scene: (x: number, y: number, w: number, h: number) => void, num: number, place: string, field: string, headline: string, body: string, tag_s: string, tag_c: RGB, bar_c: RGB): void {
+  border(x, y, w, CARD_H, LGREY, 2);
+  scene(x + 2, y + 2, w - 4, 62);
+  draw_text(x + 6, y + 68, `${num} / ${place} / ${field}`, 1, bar_c, true);
+  let yy = y + 82;
+  yy = mixed_para(x + 6, yy, headline, 2, 2, w - 12, INK, 20, true);
   yy += 1;
-  yy = para(x + 6, yy, body, 1, w - 68, GREY, 9, true);
-  tag(x + w - 62, y + h - 14, tag_s, tag_c);
+  yy = mixed_para(x + 6, yy, body, 1, 1, w - 12, GREY, 9, true);
+  tag(x + w - 62, y + CARD_H - 14, tag_s, tag_c);
 }
 
 // ---- page ----
 function build(): void {
   border(0, 0, W, H, RED, 3);
-  // top strip (date up here; the title is the masthead below)
-  draw_text(14, 10, "SATURDAY 28 NOVEMBER 2026", 2, RED, true);
-  draw_text(14, 26, "27 STORIES  /  7 REGIONS  /  EVERY ONE DATED", 1, INK, true);
-  draw_text(W - 14 - text_w("PRESS TIME 03:00 WIB", 2), 10, "PRESS TIME 03:00 WIB", 2, INK, true);
-  hline(4, 40, W - 8, INK, 2);
-  // masthead: the paper's name, big serif (stroke font, scale 8 = ~56px)
-  draw_stroke_text(Math.floor((W - stroke_w("THE WORLD IN ONE DAY", 8)) / 2), 48, "THE WORLD IN ONE DAY", 8, INK, true);
-  // subhead
-  para(18, 106, "KUNAR SCHOOL BLAST KILLS 7, RUSSIA CLAIMS 1,246 DRONES DOWN, TAIWAN VOTES.", 2, 988, RED, 18, true);
-  // UTC strip
-  rect(4, 144, W - 8, 34, NAVY);
-  draw_text(12, 149, "THE DAY IN UTC", 1, GOLD, true);
-  draw_stroke_text(12, 160, "02:15 KUNAR SCHOOL BLAST  /  05:00 RUSSIA CLAIMS 1,246 DRONES  /  06:00 TAIWAN POLLS OPEN", 1, WHITE, true);
-  draw_stroke_text(12, 170, "00:30 IRAN DOWNS DRONE CLAIM  /  14:00 US DISABLES PACIFIC ARCHER  /  18:30 MYANMAR STRIKE KILLS 20", 1, WHITE, true);
-  // stats row: 6 red numbers
-  const stats: [string, string][] = [
-    ["7", "PUPILS KILLED IN KUNAR"],
-    ["1,246", "DRONES RUSSIA SAYS DOWNED"],
-    ["33", "WARPLANES NEAR TAIWAN"],
-    ["556BN", "EUROS IN GERMAN BUDGET"],
-    ["123", "DEATHS IN KENYA CULT CASE"],
-    ["400,000", "US HOMES DARK AFTER STORM"],
-  ];
-  const y0 = 182;
-  rect(4, y0, W - 8, 40, WHITE);
-  border(4, y0, W - 8, 40, INK, 2);
-  for (let i = 0; i < stats.length; i++) {
-    const [v, lab] = stats[i];
-    const x = 8 + i * 170;
-    draw_text(x, y0 + 4, v, 3, RED, true);
-    draw_text(x, y0 + 28, lab, 1, INK);
-    if (i) vline(x - 4, y0 + 4, 32, LGREY, 1);
-  }
+  // top strip: the paper's line + the counts (winner: "THE WORLD ON ONE PAGE")
+  draw_text(14, 10, "THE WORLD ON ONE PAGE", 1, NAVY, true);
+  const counts = "40 STORIES / 10 REGIONS / 17 FIELDS";
+  draw_text(W - 14 - text_w(counts, 1), 10, counts, 1, INK, true);
+  hline(4, 24, W - 8, INK, 2);
+  // masthead: the DATE itself, tall condensed mixed-case serif (winner's signature)
+  const mast = "Saturday 28 November 2026";
+  draw_mixed(Math.floor((W - mixed_w(mast, 6)) / 2), 30, mast, 6, 13, INK, true);
+  // subhead: the three leads, red, mixed case
+  mixed_para(18, 142, "Kunar school blast kills 10, Russia claims 1,246 drones down, Taiwan votes.", 2, 2, 988, RED, 20, true);
   // region tabs
-  const ry = 228;
+  const ry = 190;
   draw_text(12, ry, "REGIONS", 1, INK, true);
   const tabs: [string, RGB][] = [
-    ["AMERICAS 4", NAVY],
+    ["N AMERICA 8", NAVY],
+    ["LATIN AMERICA 3", NAVY2],
     ["EUROPE 8", NAVY2],
-    ["MIDDLE EAST 7", DRED],
-    ["S ASIA 2", [160, 60, 20]],
-    ["E ASIA 3", [40, 90, 120]],
+    ["E EUROPE 3", [60, 70, 110]],
+    ["MIDDLE EAST 9", DRED],
+    ["AFRICA 3", [120, 90, 40]],
+    ["S ASIA 1", [160, 60, 20]],
+    ["E ASIA 2", [40, 90, 120]],
+    ["SE ASIA 2", [20, 120, 100]],
     ["OCEANIA 1", [20, 120, 100]],
-    ["AFRICA 2", [120, 90, 40]],
   ];
   let tx = 86;
   for (const [lab, c] of tabs) {
@@ -704,112 +977,141 @@ function build(): void {
     draw_text(tx + 5, ry, lab, 1, WHITE, true);
     tx += w + 4;
   }
-  draw_text(12, ry + 16, "FIELDS: POLITICS / LAW / WAR / DEFENCE / DISASTER / SHIP / AID / VOTE / STORM / MIGRATION", 1, GREY);
-  // heroes (same set the live top 3 lead with)
-  const hy = 262;
-  hero(12, hy, 328, scene_kunar, 1, "KUNAR", "ASIA", "SCHOOL BLAST KILLS 7 PUPILS", "Blast by a school; about 100 hurt, mostly children.", "Mining depot blast; reports say 7-10 killed.", "REPORTED", NAVY);
-  hero(348, hy, 328, scene_drones, 2, "KYIV-MOSCOW", "EUROPE", "RUSSIA: 1,246 DRONES DOWN", "Record haul claimed; Kyiv offers Black Sea truce.", "The 1,246 figure is Moscow's claim, unverified.", "CLAIM", DRED);
-  hero(684, hy, 328, scene_taiwan, 3, "TAIPEI", "EAST ASIA", "TAIWAN VOTES, CHINA SENDS JETS", "Elections in 22 cities; nuclear referendum too.", "Beijing flies 33 warplanes, sails 8 warships.", "REPORTED", NAVY);
-  // 12 cards, 4 x 3
-  const cards: [number, string, string, string, string, string, RGB][] = [
-    [4, "GULF OF OMAN", "SHIP", "US DISABLES SHIP IN GULF", "Pacific Archer held at sea.", "REPORTED", NAVY],
-    [5, "RIYADH", "WAR", "MISSILE AT RIYADH STOPPED", "3rd Houthi weapon in 72h.", "REPORTED", DRED],
-    [6, "GAZA CITY", "AID", "2 MSF STAFF KILLED IN GAZA", "MSF toll now 17 in Gaza.", "REPORTED", NAVY],
-    [7, "VICTORIA", "POLITICS", "LABOR OUT AFTER 12 YEARS", "Liberals win; Wilson to lead.", "REPORTED", TEAL],
-    [8, "MADRID", "VOTE", "SPAIN VOTES SUNDAY", "Final polls put PP ahead.", "FORECAST", NAVY2],
-    [9, "BERLIN", "LAW", "GERMANY PASSES RECORD BUDGET", "556bn euros for 2027.", "REPORTED", NAVY],
-    [10, "NAIROBI", "LAW", "CULT LEADER GUILTY OF 123", "Guilty over Shakahola fasts.", "REPORTED", DRED],
-    [11, "MAGWAY", "WAR", "MYANMAR WEDDING STRIKE", "Venue strike kills about 20.", "CLAIM", DRED],
-    [12, "US EAST COAST", "STORM", "STORM CUTS POWER TO 400K", "Thanksgiving storm hits US.", "REPORTED", GREEN],
-    [13, "TALLINN", "MIGRATION", "ESTONIA SHUTS RUSSIA BORDER", "Crossings shut from 1 Dec.", "REPORTED", NAVY2],
-    [14, "KUWAIT CITY", "LAW", "KUWAIT SUMMONS IRAN ENVOY", "Drone killed 2 Italians.", "REPORTED", NAVY2],
-    [15, "TAIPEI", "VOTE", "KMT HOLDS TAIPEI", "KMT doubles its councils.", "REPORTED", TEAL],
+  draw_text(12, ry + 16, "FIELDS: DISASTER / WAR / DEFENCE / POLITICS / LAW / VOTE / SHIP / AID / STORM / MIGRATION / MARKETS / HEALTH / SPACE / ENVIRONMENT / CULTURE / LABOUR / SPORT", 1, GREY);
+  // UTC strip
+  rect(4, 222, W - 8, 36, NAVY);
+  draw_text(12, 226, "THE DAY IN UTC", 1, GOLD, true);
+  draw_stroke_text(12, 237, "02:15 KUNAR SCHOOL BLAST  /  05:00 RUSSIA CLAIMS 1,246 DRONES  /  06:00 TAIWAN POLLS OPEN", 1, WHITE, true);
+  draw_stroke_text(12, 247, "14:00 US DISABLES PACIFIC ARCHER  /  18:30 MYANMAR STRIKE KILLS 20  /  20:15 CALIFORNIA QUAKE 5.0", 1, WHITE, true);
+  // heroes + the day in numbers (winner: stats live in a dark sidebar panel)
+  const hy = 264;
+  hero(12, hy, 244, scene_kunar, 1, "KUNAR", "S ASIA", "School blast kills 10 pupils", "Blast by a school; 110 hurt, mostly children.", "Mining depot blast; toll rose to 10.", "REPORTED", NAVY);
+  hero(264, hy, 244, scene_drones, 2, "KYIV-MOSCOW", "E EUROPE", "Russia: 1,246 drones down", "Record haul claimed; Kyiv offers Black Sea truce.", "Moscow's claim, unverified.", "CLAIM", DRED);
+  hero(516, hy, 244, scene_taiwan, 3, "TAIPEI", "E ASIA", "Taiwan votes, China sends jets", "Elections in 22 cities; nuclear referendum too.", "33 warplanes, 8 warships.", "REPORTED", NAVY);
+  // stats panel
+  const sx0 = 768;
+  rect(sx0, hy, 244, HERO_H, NAVY);
+  draw_text(sx0 + 10, hy + 8, "THE DAY IN NUMBERS", 1, GOLD, true);
+  const stats: [string, string][] = [
+    ["10", "PUPILS KILLED IN KUNAR"],
+    ["1,246", "DRONES RUSSIA SAYS DOWNED"],
+    ["33", "WARPLANES NEAR TAIWAN"],
+    ["556BN", "EUROS IN GERMAN BUDGET"],
+    ["123", "DEATHS IN KENYA CULT CASE"],
+    ["5.0", "CALIFORNIA QUAKE MAGNITUDE"],
   ];
-  const cy = 490;
+  for (let i = 0; i < stats.length; i++) {
+    const [v, lab] = stats[i];
+    const sy0 = hy + 28 + i * 34;
+    draw_text(sx0 + 10, sy0, v, 3, WHITE, true);
+    draw_text(sx0 + 10, sy0 + 22, lab, 1, GOLD);
+  }
+  // 10 cards, 5 x 2, each with its own drawn scene
+  const cards: [number, string, string, string, string, string, RGB, (x: number, y: number, w: number, h: number) => void][] = [
+    [4, "GULF OF OMAN", "SHIP", "US disables ship in Gulf", "Pacific Archer held at sea.", "REPORTED", NAVY, scene_ship],
+    [5, "RIYADH", "WAR", "Missile at Riyadh stopped", "3rd Houthi weapon in 72h.", "REPORTED", DRED, scene_missile],
+    [6, "GAZA CITY", "AID", "2 MSF staff killed in Gaza", "MSF toll now 17 in Gaza.", "REPORTED", NAVY, scene_msf],
+    [7, "VICTORIA", "POLITICS", "Labor out after 12 years", "Liberals win; Wilson to lead.", "REPORTED", TEAL, scene_parliament],
+    [8, "MADRID", "VOTE", "Spain votes Sunday", "Final polls put PP ahead.", "FORECAST", NAVY2, scene_ballot],
+    [9, "BERLIN", "LAW", "Germany passes record budget", "556bn euros for 2027.", "REPORTED", NAVY, scene_reichstag],
+    [10, "NAIROBI", "LAW", "Cult leader guilty of 123", "Guilty over Shakahola fasts.", "REPORTED", DRED, scene_scales],
+    [11, "MAGWAY", "WAR", "Myanmar wedding strike", "Venue strike kills about 20.", "CLAIM", DRED, scene_pagoda],
+    [12, "US EAST COAST", "STORM", "Storm cuts power to 400k", "Thanksgiving storm hits US.", "REPORTED", GREEN, scene_storm],
+    [13, "CALIFORNIA", "DISASTER", "Quake 5.0 shakes LA", "Glass breaks at LAX; jet aborts landing.", "REPORTED", DRED, scene_quake],
+  ];
+  const cy = 508;
   for (let i = 0; i < cards.length; i++) {
-    const [num, place, field, head, body, tg, col] = cards[i];
-    const cx = 12 + (i % 4) * 252;
-    const cyy = cy + Math.floor(i / 4) * 82;
-    card(cx, cyy, 244, 76, num, place, field, head, body, tg, col, col);
+    const [num, place, field, head, body, tg, col, sc] = cards[i];
+    const cx = 12 + (i % 5) * 201;
+    const cyy = cy + Math.floor(i / 5) * (CARD_H + 8);
+    card(cx, cyy, 193, sc, num, place, field, head, body, tg, col, col);
   }
   // map + ALSO
-  const my = 744;
-  border(12, my, 330, 172, INK, 2);
+  const my = 824;
+  border(12, my, 330, 108, INK, 2);
   draw_text(20, my + 6, "WHERE IT HAPPENED", 1, NAVY, true);
   draw_text(20, my + 18, "PINS MATCH STORY NUMBERS.", 1, GREY);
   // simplified world: land blobs in roughly the right places
-  rect(24, my + 34, 306, 104, SKY2);
-  poly([[40, my + 52], [70, my + 44], [105, my + 42], [125, my + 50], [128, my + 62], [118, my + 72], [105, my + 80], [95, my + 88], [80, my + 78], [55, my + 66]], SAND); // N America
-  poly([[128, my + 40], [140, my + 38], [142, my + 46], [132, my + 48]], SAND); // Greenland
-  poly([[100, my + 92], [118, my + 92], [128, my + 102], [124, my + 118], [112, my + 128], [102, my + 116], [96, my + 102]], SAND); // S America
-  poly([[165, my + 48], [185, my + 44], [198, my + 50], [193, my + 58], [196, my + 66], [190, my + 70], [184, my + 64], [178, my + 62], [168, my + 56]], SAND); // Europe + Italy boot
-  poly([[172, my + 68], [195, my + 64], [212, my + 72], [216, my + 88], [206, my + 108], [192, my + 112], [182, my + 96], [172, my + 82]], SAND); // Africa
-  poly([[200, my + 48], [250, my + 42], [295, my + 48], [308, my + 60], [295, my + 72], [280, my + 78], [262, my + 86], [252, my + 96], [244, my + 88], [238, my + 94], [225, my + 82], [210, my + 66], [200, my + 56]], SAND); // Asia + India/Arabia
-  ellipse(270, my + 88, 6, 4, SAND); // SE Asia islands
-  ellipse(282, my + 92, 5, 3, SAND);
-  poly([[160, my + 48], [164, my + 44], [166, my + 50], [162, my + 54]], SAND); // UK
-  poly([[300, my + 56], [306, my + 58], [304, my + 70], [298, my + 68]], SAND); // Japan
-  ellipse(212, my + 112, 4, 8, SAND); // Madagascar
-  ellipse(258, my + 96, 3, 3, SAND); // Sri Lanka
-  poly([[282, my + 108], [308, my + 106], [314, my + 116], [300, my + 124], [284, my + 120]], SAND); // Australia
+  rect(24, my + 30, 306, 66, SKY2);
+  poly([[40, my + 40], [70, my + 34], [105, my + 32], [125, my + 38], [128, my + 46], [118, my + 52], [105, my + 58], [95, my + 62], [80, my + 56], [55, my + 48]], SAND); // N America
+  poly([[128, my + 32], [140, my + 30], [142, my + 36], [132, my + 38]], SAND); // Greenland
+  poly([[100, my + 64], [118, my + 64], [128, my + 70], [124, my + 80], [112, my + 86], [102, my + 78], [96, my + 70]], SAND); // S America
+  poly([[165, my + 36], [185, my + 33], [198, my + 38], [193, my + 44], [196, my + 50], [190, my + 53], [184, my + 48], [178, my + 46], [168, my + 42]], SAND); // Europe
+  poly([[172, my + 50], [195, my + 47], [212, my + 52], [216, my + 64], [206, my + 76], [192, my + 79], [182, my + 68], [172, my + 58]], SAND); // Africa
+  poly([[200, my + 36], [250, my + 32], [295, my + 36], [308, my + 44], [295, my + 52], [280, my + 56], [262, my + 62], [252, my + 68], [244, my + 62], [238, my + 66], [225, my + 58], [210, my + 48], [200, my + 42]], SAND); // Asia
+  ellipse(270, my + 62, 6, 4, SAND); // SE Asia islands
+  ellipse(282, my + 65, 5, 3, SAND);
+  poly([[160, my + 36], [164, my + 33], [166, my + 38], [162, my + 41]], SAND); // UK
+  poly([[300, my + 42], [306, my + 44], [304, my + 52], [298, my + 50]], SAND); // Japan
+  ellipse(212, my + 78, 4, 8, SAND); // Madagascar
+  ellipse(258, my + 68, 3, 3, SAND); // Sri Lanka
+  poly([[282, my + 76], [308, my + 74], [314, my + 80], [300, my + 86], [284, my + 83]], SAND); // Australia
   const pins: [number, number, string][] = [
-    [250, my + 56, "1"],
-    [204, my + 50, "2"],
-    [282, my + 80, "3"],
-    [234, my + 80, "4"],
-    [212, my + 62, "6"],
-    [308, my + 122, "7"],
-    [172, my + 56, "8"],
-    [190, my + 48, "9"],
-    [198, my + 92, "10"],
+    [250, my + 44, "1"],
+    [204, my + 38, "2"],
+    [282, my + 58, "3"],
+    [234, my + 58, "4"],
+    [212, my + 48, "6"],
+    [308, my + 84, "7"],
+    [172, my + 42, "8"],
+    [190, my + 36, "9"],
+    [198, my + 66, "10"],
   ];
   for (const [px_, py_, n] of pins) {
     circle(px_, py_, 6, RED);
     draw_text(px_ - 3, py_ - 4, n, 1, WHITE, true);
   }
-  draw_stroke_text(30, my + 112, "PACIFIC", 1, [90, 110, 130], true);
-  draw_stroke_text(140, my + 112, "ATLANTIC", 1, [90, 110, 130], true);
-  draw_stroke_text(228, my + 128, "INDIAN OCEAN", 1, [90, 110, 130], true);
-  draw_text(20, my + 140, "STORIES BY REGION: AMERICAS 4  /  EUROPE 8  /", 1, NAVY);
-  draw_text(20, my + 152, "MIDDLE EAST 7  /  S ASIA 2  /  E ASIA 3  /", 1, NAVY);
-  draw_text(20, my + 164, "OCEANIA 1  /  AFRICA 2", 1, NAVY);
+  draw_text(20, my + 100, "PACIFIC / ATLANTIC / INDIAN OCEAN", 1, [90, 110, 130]);
   // ALSO list
   const ax = 354;
-  border(ax, my, 658, 172, INK, 2);
-  draw_text(ax + 8, my + 6, "ALSO ON SATURDAY 28 NOVEMBER  —  12 MORE STORIES", 1, INK, true);
+  border(ax, my, 658, 108, INK, 2);
+  draw_text(ax + 8, my + 6, "ALSO ON SATURDAY 28 NOVEMBER  -  27 MORE STORIES", 1, INK, true);
   const also: [number, string, string][] = [
-    [16, "SUDAN", "MAQANZA RETAKEN"],
-    [17, "FALKLANDS", "18-3 VOTE"],
-    [18, "KYIV", "DRONE ATTACK"],
-    [19, "TAIZ", "AIRSTRIKE KILLS 11"],
-    [20, "GAZA", "1.3M FACE FLOODS"],
-    [21, "EL HIERRO", "14 DEAD"],
-    [22, "HORMUZ", "DRONE DOWNED"],
-    [23, "SEATTLE", "AMAZON STRIKE"],
-    [24, "WALL ST", "STOCKS RALLY"],
-    [25, "NYON", "UEFA PROBE"],
-    [26, "MANILA", "TYPHOON ALERT"],
-    [27, "GENEVA", "HUNGER WARNING"],
+    [14, "KUWAIT", "SUMMONS IRAN ENVOY"],
+    [15, "TAIPEI", "KMT HOLDS TAIPEI"],
+    [16, "TALLINN", "ESTONIA SHUTS BORDER"],
+    [17, "SUDAN", "MAQANZA RETAKEN"],
+    [18, "FALKLANDS", "18-3 VOTE"],
+    [19, "KYIV", "DRONE ATTACK"],
+    [20, "TAIZ", "AIRSTRIKE KILLS 11"],
+    [21, "GAZA", "1.3M FACE FLOODS"],
+    [22, "EL HIERRO", "14 DEAD"],
+    [23, "HORMUZ", "DRONE DOWNED"],
+    [24, "SEATTLE", "AMAZON STRIKE"],
+    [25, "WALL ST", "STOCKS RALLY"],
+    [26, "NYON", "UEFA PROBE"],
+    [27, "MANILA", "TYPHOON ALERT"],
+    [28, "GENEVA", "HUNGER WARNING"],
+    [29, "NEW YORK", "MACY'S PARADE REDO"],
+    [30, "WASHINGTON", "TRUMP HOLDS LINE"],
+    [31, "JERUSALEM", "UNITY OFFER"],
+    [32, "LIMA", "HELO CRASH KILLS 8"],
+    [33, "PERU", "EL NINO FLOODS"],
+    [34, "CANARY IS", "8 BODIES ON BOAT"],
+    [35, "KYIV", "ZELENSKY HITS TRUMP"],
+    [36, "WASHINGTON", "DENIES CLOUD HACK"],
+    [37, "KAMPALA", "EBOLA VACCINE TRIAL"],
+    [38, "JEDDAH", "HOUTHI STRIKES"],
+    [39, "PARIS", "S&P KEEPS FRANCE A+"],
+    [40, "WASHINGTON", "SPACEX 1M SATS"],
   ];
   for (let i = 0; i < also.length; i++) {
     const [n, place, head] = also[i];
-    const col = i < 6 ? 0 : 1;
-    const row = i < 6 ? i : i - 6;
-    const x = ax + 8 + col * 330;
-    const y = my + 24 + row * 18;
-    let s = `${n} ${place} - ${head}`;
-    if (stroke_w(s, 2) > 322) s = s.slice(0, 26);
-    draw_stroke_text(x, y, s, 2, INK, true);
+    const col = Math.floor(i / 9);
+    const row = i % 9;
+    const x = ax + 8 + col * 212;
+    const y = my + 20 + row * 9;
+    const s = `${n} ${place} - ${head}`;
+    draw_stroke_text(x, y, s, 1, INK, true);
   }
   // DATE CHECK
-  const dy = 924;
-  border(12, dy, 1000, 76, RED, 3);
-  draw_text(20, dy + 6, "DATE CHECK", 2, RED, true);
-  para(20, dy + 26, "EVERY STORY HERE IS DATED SATURDAY 28 NOVEMBER 2026. LEFT OUT: KUWAIT STRIKE (27 NOV) / BLACK FRIDAY (27 NOV) / HAMAS REPLY (27 NOV).", 2, 984, INK, 18, true);
-  draw_text(20, dy + 62, "HOW WE CHECKED - CONFIRMED = 2+ OUTLETS / OFFICIAL = ON THE RECORD / REPORTED = ONE OUTLET / CLAIM = ONE SIDE / FORECAST = SCHEDULED TODAY", 1, RED, true);
+  const dy = 940;
+  border(12, dy, 1000, 68, RED, 3);
+  draw_text(20, dy + 5, "DATE CHECK", 2, RED, true);
+  para(20, dy + 23, "EVERY STORY HERE IS DATED SATURDAY 28 NOVEMBER 2026. LEFT OUT: KUWAIT STRIKE (27 NOV) / BLACK FRIDAY (27 NOV) / HAMAS REPLY (27 NOV).", 2, 984, INK, 16, true);
+  draw_text(20, dy + 58, "HOW SURE - OFFICIAL = ON THE RECORD / REPORTED = ONE OUTLET / CLAIM = ONE SIDE / FORECAST = SCHEDULED TODAY", 1, RED, true);
   // footer
-  draw_stroke_text(20, 1006, "SOURCES: REUTERS / AP / AFP / XINHUA / BBC - 2026-11-28", 1, GREY, true);
-  center_text(1010, "PICTURES AND MAP: ORIGINAL, DRAWN IN CODE.", 1, GREY);
+  center_text(1012, "SOURCES: REUTERS / AP / AFP / XINHUA / BBC - 2026-11-28  /  SCENES ARE DRAWN ILLUSTRATIONS, NOT PHOTOGRAPHS.", 1, GREY);
 }
 
 function main(): void {
