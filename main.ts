@@ -525,18 +525,20 @@ function thick_line(x0: number, y0: number, x1: number, y1: number, c: RGB, w: n
 // The screenshot the user sent (a top news-29 entry) sets the type: a proper
 // bold newspaper serif — thick verticals, thin horizontals, serif feet.
 // Same glyphs as the thin v2 stroke face, but each segment gets its own
-// weight by orientation (vertical 1.15u, horizontal 0.6u, diagonal 0.85u),
-// stamped with the round brush, plus serif feet at vertical-stem ends.
+// weight by orientation (vertical 0.55u, horizontal 0.3u, diagonal 0.45u),
+// stamped with the round brush, plus small serif feet at vertical-stem ends.
+// The user said the type was far too thick twice (v7, v8), so the weights
+// and feet keep getting thinner until the page reads like the reference.
 function serif_w(s: string, sx: number): number {
   return s.length * 6 * sx - sx;
 }
 
 function draw_serif(x: number, y: number, s: string, sx: number, sy: number, c: RGB, bold = false): number {
-  const wv = Math.max(1, Math.round(0.7 * sx)) + (bold ? 1 : 0);
-  const wh = Math.max(1, Math.round(0.45 * sx)) + (bold ? 1 : 0);
-  const wd = Math.max(1, Math.round(0.6 * sx)) + (bold ? 1 : 0);
-  const foot_w = Math.max(1, Math.round(0.5 * sx));
-  const foot_half = 0.8 * sx;
+  const wv = Math.max(1, Math.round(0.55 * sx)) + (bold ? 1 : 0);
+  const wh = Math.max(1, Math.round(0.3 * sx)) + (bold ? 1 : 0);
+  const wd = Math.max(1, Math.round(0.45 * sx)) + (bold ? 1 : 0);
+  const foot_w = Math.max(1, Math.round(0.35 * sx));
+  const foot_half = 0.6 * sx;
   let cx = x;
   for (const ch of s) {
     const strokes = STROKE[ch] ?? [];
@@ -1287,8 +1289,9 @@ function build(): void {
   const counts = "40 DATED STORIES · 10 REGIONS";
   draw_serif(W - 12 - serif_w(counts, 1.5), 10, counts, 1.5, 1.5, INK, false);
   hline(4, 24, W - 8, INK, 2);
-  // masthead: the date, huge bold serif, left-aligned
-  draw_serif(12, 30, "Saturday 28 November 2026", 6, 6, INK, true);
+  // masthead: the date, huge bold serif, left-aligned (sy 5: wider, more
+  // open letters than the condensed 6,6 — the user said the type was too thick)
+  draw_serif(12, 30, "Saturday 28 November 2026", 6, 5, INK, true);
   // subhead: the three leads, red
   draw_serif(12, 78, "Kunar school blast kills 10 · Russia claims 1,246 drones down · Taiwan votes.", 2, 2, RED, false);
   hline(12, 96, 1000, INK, 2);
